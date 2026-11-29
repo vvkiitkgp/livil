@@ -28,3 +28,18 @@ it('post cards add "ago", but never to "just now" or an unreadable date', () => 
   expect(relativeTimeAgo(ago(7 * 86400), NOW)).toBe('1w ago');
   expect(relativeTimeAgo('not a date', NOW)).toBe('');
 });
+
+it('never says "0mo" or "0y" in the gaps between units', () => {
+  const day = 86400;
+  expect(relativeTime(ago(27 * day), NOW)).toBe('3w');
+  expect(relativeTime(ago(28 * day), NOW)).toBe('1mo');
+  expect(relativeTime(ago(29 * day), NOW)).toBe('1mo');
+  expect(relativeTime(ago(30 * day), NOW)).toBe('1mo');
+  expect(relativeTime(ago(359 * day), NOW)).toBe('11mo');
+  expect(relativeTime(ago(360 * day), NOW)).toBe('1y');
+  expect(relativeTime(ago(364 * day), NOW)).toBe('1y');
+  expect(relativeTime(ago(365 * day), NOW)).toBe('1y');
+  for (let d = 0; d < 800; d++) {
+    expect(relativeTime(ago(d * day), NOW)).not.toMatch(/^0/);
+  }
+});
