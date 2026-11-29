@@ -13,9 +13,11 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
   if (d < 7) { return `${d}d`; }
   const w = Math.floor(d / 7);
   if (w < 4) { return `${w}w`; }
-  const mo = Math.floor(d / 30);
+  // Days 28–29 are past "3w" but under 30 days, and days 360–364 are past "11mo" but
+  // under a year: floor them up to 1 so the card never reads "0mo" / "0y".
+  const mo = Math.max(1, Math.floor(d / 30));
   if (mo < 12) { return `${mo}mo`; }
-  return `${Math.floor(d / 365)}y`;
+  return `${Math.max(1, Math.floor(d / 365))}y`;
 }
 
 /** The time on a post card: "just now", then "5m ago", "7h ago", "1d ago", "1w ago"… */
