@@ -16,8 +16,16 @@ const existingBlockArr = Array.isArray(existingBlockList)
   ? [existingBlockList]
   : [];
 
+// `npm run start:prod`: resolve lib/devTarget.prod.ts in place of lib/devTarget.ts, so a dev
+// build talks to production (ADR-0038). Release bundles use production either way.
+const sourceExts =
+  process.env.LIVIL_ENV === 'prod'
+    ? ['prod.ts', ...defaultConfig.resolver.sourceExts]
+    : defaultConfig.resolver.sourceExts;
+
 const config = {
   resolver: {
+    sourceExts,
     // watchman on this machine hangs while crawling the project, which makes
     // `createBundleReleaseJsAndAssets` stall at 0% forever. Metro's built-in
     // node crawler handles these exact files in ~35s, and a release bundle is

@@ -2,7 +2,7 @@
 # lt1.sh: set up, rebuild and update LT1, the disposable test database (ADR-0038).
 #
 #   scripts/lt1.sh setup    save the connection to .env.lt1 (gitignored), once
-#   scripts/lt1.sh reset    wipe LT1 and rebuild it from supabase/migrations
+#   scripts/lt1.sh reset    rebuild LT1 from supabase/migrations, keeping its people and songs
 #   scripts/lt1.sh apply    run only the migration files LT1 does not have yet
 #   scripts/lt1.sh status   say what LT1 has, lacks, and gets wrong. Changes nothing
 #
@@ -85,15 +85,17 @@ $MARKER_SQL"
 
 cmd_setup() {
   need_psql
-  local url pass
+  local url pass keep
   echo 'In the LT1 dashboard press "Connect" (top bar) and copy the "Session pooler" string.'
   printf 'Paste it here (leave [YOUR-PASSWORD] as it is): '; IFS= read -r url
   parse_url "$url"
   printf 'Database password (hidden while you type): '; IFS= read -rs pass; echo
   [ -n "$pass" ] || die 'no password entered.'
+  keep=''; [ ! -f "$ENV_FILE" ] || keep="$(grep '^LT1_[A-Z]*_PASSWORD=' "$ENV_FILE" | grep -v '^LT1_DB_' || true)"
   ( umask 077; rm -f "$ENV_FILE"
     printf 'LT1_DATABASE_URL=postgresql://%s@%s:%s/postgres\nLT1_DB_PASSWORD=%s\n' \
-      "$DB_USER" "$DB_HOST" "$DB_PORT" "$pass" > "$ENV_FILE" )
+      "$DB_USER" "$DB_HOST" "$DB_PORT" "$pass" > "$ENV_FILE"
+    [ -z "$keep" ] || echo "$keep" >> "$ENV_FILE" )
   connect
   echo 'Connected to LT1.'
   need_marker
@@ -104,7 +106,7 @@ cmd_setup() {
 # key are swapped for LT1's on the way through, so a scheduled job can never call production.
 run_file() {
   local f="$1" name tmp key
-  name="$(basename "$f")"; tmp="$(mktemp)"; key="${LT1_ANON_KEY:-lt1-key-not-set}"
+  name="$(basename "$f")"; tmp="$(mktemp)"; key="$LT1_ANON_KEY"
   sed -E -e "s/$PROD_REF/$LT1_REF/g" \
          -e "s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/$key/g" "$f" > "$tmp"
   printf "\n;insert into lt1_guard.applied (file, sha256) values ('%s', '%s');\n" "$name" "$(sha "$f")" >> "$tmp"
@@ -125,10 +127,43 @@ SQL
 cmd_reset() {
   connect; need_marker
   local answer n=0 total f grants=on
-  echo "This wipes LT1: every table, account and file record in it ($(q -c 'select count(*) from auth.users') accounts)."
+  echo "This rebuilds LT1 ($(q -c 'select count(*) from auth.users') accounts). People, photos and songs are kept. Chats, likes, comments and"
+  echo 'everything else start fresh.'
   echo 'Production is not touched.'
   printf 'Type  reset lt1  to go ahead: '; IFS= read -r answer
   [ "$answer" = 'reset lt1' ] || die 'nothing was changed.'
+
+  # Copied out of `public` first. Skipped when the last rebuild stopped halfway: the copy from
+  # before it is still there, and is the good one.
+  q >/dev/null <<'SQL' || die 'could not set the people and songs aside, so nothing was wiped.'
+set client_min_messages = warning;
+begin;
+create table if not exists lt1_guard.state (complete boolean not null);
+insert into lt1_guard.state select false where not exists (select 1 from lt1_guard.state);
+create table if not exists lt1_guard.people (id uuid primary key, email text unique, password_hash text,
+  username text, display_name text, bio text, avatar_url text, created_at timestamptz);
+create table if not exists lt1_guard.songs (id uuid primary key, post_id uuid, person_id uuid, title text, media_kind text,
+  audio_url text, video_url text, cover_url text, caption text, duration_seconds integer, waveform_peaks jsonb, created_at timestamptz);
+do $$
+begin
+  if (select complete from lt1_guard.state) then
+    delete from lt1_guard.people;
+    insert into lt1_guard.people
+      select u.id, u.email, u.encrypted_password, p.username, p.display_name, p.bio, p.avatar_url, p.created_at
+      from auth.users u join public.profiles p on p.id = u.id where u.email is not null;
+    delete from lt1_guard.songs;
+    insert into lt1_guard.songs
+      select t.id, o.id, t.uploader_id, t.title, t.media_kind, t.audio_url, t.video_url, t.cover_art_url,
+             o.caption, t.duration_seconds, t.waveform_peaks, t.created_at
+      from public.tracks t join public.posts o on o.track_id = t.id and o.kind = 'upload'
+      join lt1_guard.people k on k.id = t.uploader_id
+      where coalesce(t.audio_url, t.video_url) not like 'pending:%'
+      on conflict do nothing;
+  end if;
+end $$;
+update lt1_guard.state set complete = false;
+commit;
+SQL
 
   echo 'Wiping...'
   q >/dev/null 2>&1 <<'SQL' || die 'the wipe failed. Run "npm run lt1:status" and send the output to Claude.'
@@ -147,10 +182,6 @@ begin
     execute format('drop policy %I on %I.%I', p.policyname, p.schemaname, p.tablename);
   end loop;
 end $$;
--- Storage refuses direct deletes without this. It clears the records, not the files.
-set storage.allow_delete_query = 'true';
-delete from storage.objects;
-delete from storage.buckets;
 delete from auth.users;
 drop table if exists lt1_guard.applied;
 create table lt1_guard.applied (file text primary key, sha256 text not null, at timestamptz not null default now());
@@ -183,7 +214,28 @@ SQL
   done
   printf '\r\033[KRan %s migration files.\n' "$total"
   quiet_jobs
+  add_people
   cmd_checks
+  cat <<EOF
+
+Sign in to the app on LT1, or to the LT1 page:   me@lt1.test       $(secret LT1_TEST_PASSWORD)
+Your collaborator's login for the LT1 page:      collab@lt1.test   $(secret LT1_COLLAB_PASSWORD)
+Every artist uses the first password too, e.g. anirudh_test@lt1.test
+EOF
+}
+
+# Made once and kept in .env.lt1. Not in the repo: LT1's address and key are public, so a
+# committed password would let anyone in.
+secret() {
+  grep -q "^$1=" "$ENV_FILE" || echo "$1=$(node -p 'require("crypto").randomBytes(6).toString("hex")')" >> "$ENV_FILE"
+  sed -n "s/^$1=//p" "$ENV_FILE"
+}
+
+add_people() {
+  local pw collab; pw="$(secret LT1_TEST_PASSWORD)"; collab="$(secret LT1_COLLAB_PASSWORD)"
+  { printf "\\set pw '%s'\n\\set collab_pw '%s'\n" "$pw" "$collab"; cat "$ROOT/scripts/lt1-seed.sql"; } \
+    | q --single-transaction -f - >/dev/null || die 'adding the test accounts failed.'
+  echo "ok    $(q -c 'select (select count(*) from lt1_guard.people) || $$ people and $$ || (select count(*) from lt1_guard.songs) || $$ songs are in place$$')"
 }
 
 # Prints "missing <file>", "changed <file>" or "extra <file>", one per line.
@@ -245,7 +297,6 @@ SQL
   cat "$out"
   if grep -q '^FAIL' "$out"; then bad=1; fi
   rm -f "$out"
-  [ -n "$LT1_ANON_KEY" ] || echo 'note  the LT1 public key is not in this script yet'
   [ "$bad" = 0 ] || die 'LT1 has problems. Send the lines above to Claude.'
   echo 'LT1 is ready.'
 }

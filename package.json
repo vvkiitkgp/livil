@@ -10,6 +10,7 @@
     "kb:validate": "node scripts/kb/validate-docs.mjs",
     "kb:generate": "node scripts/kb/generate.mjs",
     "start": "react-native start",
+    "start:prod": "LIVIL_ENV=prod react-native start",
     "start:android": "npx react-native run-android --active-arch-only",
     "clean:android": "rm -rf android/app/build android/app/.cxx android/build node_modules/*/android/build node_modules/*/android/.cxx node_modules/@*/*/android/build node_modules/@*/*/android/.cxx",
     "test": "jest",

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0A0F" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>LT1 · Livil test profiles</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <!--
+      Manage the test profiles and songs on LT1, the disposable test backend (ADR-0038).
+      Talks to LT1 only: the address below is fixed, and the functions it calls (lt1_list,
+      lt1_save_person, …) exist only there, created by scripts/lt1-seed.sql. The key is public
+      by design; LT1 checks who is signed in on every call and every upload.
+      One file, no outside scripts. Every name and title is written with textContent.
+    -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #0a0a0f; color: #fff; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+      header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #252545; }
+      header b { letter-spacing: 0.2em; }
+      .pill { background: #f59e0b; color: #0a0a0f; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; }
+      header button { margin-left: auto; }
+      main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+      h1 { font-size: 24px; margin: 0; overflow-wrap: anywhere; }
+      .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .grow { flex: 1; min-width: 0; }
+      .muted { color: #9a9aae; font-size: 14px; }
+      button, .file { font: inherit; font-size: 15px; font-weight: 700; min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; color: #fff; border: 1px solid #33334d; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+      button:hover, .file:hover { border-color: #a855f7; }
+      .main { border: 2px solid #8b3dff; color: #a855f7; }
+      .danger { background: #ef4444; border-color: #ef4444; color: #fff; }
+      .link { border: 0; padding: 0 8px; color: #9a9aae; font-weight: 600; }
+      .link:hover { color: #fff; }
+      .link.del:hover { color: #ef4444; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      :focus-visible { outline: 2px solid #a855f7; outline-offset: 2px; }
+      input[type="text"], input[type="email"], input[type="password"], textarea { width: 100%; font: inherit; color: #fff; background: #12121a; border: 1px solid #33334d; border-radius: 12px; padding: 12px 14px; }
+      input:focus, textarea:focus { border-color: #a855f7; outline: none; }
+      label.field { display: block; margin: 14px 0; font-size: 14px; color: #c4c4d4; }
+      label.field > * { margin-top: 6px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+      .person { flex-direction: column; border-radius: 16px; border: 1px solid #252545; background: #12121a; padding: 18px 10px; min-height: 176px; gap: 8px; text-align: center; }
+      .person span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      .person .muted { font-weight: 400; }
+      .face { width: 76px; height: 76px; border-radius: 50%; background: #2a1a4d; color: #c9b6ff; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; overflow: hidden; flex: none; }
+      .face img, .cover img { width: 100%; height: 100%; object-fit: cover; }
+      .song { border: 1px solid #252545; background: #12121a; border-radius: 16px; padding: 12px; margin-top: 10px; }
+      .cover { width: 60px; height: 60px; border-radius: 10px; background: #2a1a4d; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #c9b6ff; cursor: pointer; text-align: center; }
+      .song b { overflow-wrap: anywhere; }
+      audio, video { width: 100%; height: 40px; margin-top: 8px; }
+      video { height: auto; max-height: 220px; }
+      .drop { margin-top: 20px; border: 2px dashed #4c1d95; border-radius: 18px; padding: 26px 16px; text-align: center; }
+      .drop.over { border-color: #a855f7; background: rgba(139, 61, 255, 0.12); }
+      .bar { height: 6px; border-radius: 3px; background: #252545; overflow: hidden; margin-top: 8px; }
+      .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6d28d9, #a855f7); }
+      dialog { background: #12121a; color: #fff; border: 1px solid #33334d; border-radius: 20px; padding: 24px; width: min(420px, calc(100vw - 32px)); }
+      dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+      dialog h2 { margin: 0 0 8px; font-size: 20px; overflow-wrap: anywhere; }
+      dialog .row { justify-content: flex-end; margin-top: 20px; }
+      #note { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); background: #1d1d2b; border: 1px solid #33334d; border-radius: 14px; padding: 12px 18px; }
+      #note.bad { border-color: #ef4444; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .file:focus-within, .cover:focus-within { outline: 2px solid #a855f7; outline-offset: 2px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header><b>LIVIL</b><span class="pill">LT1</span><span class="muted">Test profiles</span><button id="out" class="link" hidden>Sign out</button></header>
+    <main id="app"></main>
+    <div id="note" role="status" aria-live="polite" hidden></div>
+    <script>
+      (function () {
+        var URL_ = 'https://dvgbjwhdwlpfltazawkb.supabase.co';
+        var KEY = 'sb_publishable_KFC0WNPSnCrKrrGT4eycyg_Ic9_i1El';
+        var MAX = 50 * 1024 * 1024; // The Free plan's limit for one file.
+        var SONG = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', mp4: 'video/mp4', mov: 'video/quicktime' };
+        var IMAGE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+        var STORE = 'livil-lt1-login';
+        var app = document.getElementById('app');
+        var out = document.getElementById('out');
+        var login = null;
+        try { login = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+        var people = [];
+        var openId = null;
+        var uploads = 0;
+
+        // ── Small helpers ─────────────────────────────────────────────────
+        function el(tag, props, kids) {
+          var n = document.createElement(tag);
+          Object.keys(props || {}).forEach(function (k) {
+            if (k === 'class') n.className = props[k];
+            else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), props[k]);
+            else if (k in n) n[k] = props[k];
+            else n.setAttribute(k, props[k]);
+          });
+          (kids || []).forEach(function (c) { if (c) n.append(c); });
+          return n;
+        }
+        var noteTimer;
+        function note(text, bad) {
+          var n = document.getElementById('note');
+          n.textContent = text; n.className = bad ? 'bad' : ''; n.hidden = false;
+          clearTimeout(noteTimer); noteTimer = setTimeout(function () { n.hidden = true; }, bad ? 8000 : 3000);
+        }
+        function ext(name) { return (name.split('.').pop() || '').toLowerCase(); }
+        function uuid() { return crypto.randomUUID(); }
+        function save(l) {
+          login = l;
+          if (l) localStorage.setItem(STORE, JSON.stringify(l)); else localStorage.removeItem(STORE);
+        }
+        async function readError(res) {
+          var body = await res.json().catch(function () { return {}; });
+          return body.message || body.msg || body.error_description || 'LT1 answered with an error (' + res.status + ')';
+        }
+
+        // ── LT1 ───────────────────────────────────────────────────────────
+        async function token(kind, body) {
+          var res = await fetch(URL_ + '/auth/v1/token?grant_type=' + kind, {
+            method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+          });
+          if (!res.ok) throw new Error(await readError(res));
+          var s = await res.json();
+          save({ access: s.access_token, refresh: s.refresh_token, until: Date.now() + (s.expires_in - 60) * 1000 });
+        }
+        var refreshing = null;
+        async function access() {
+          if (Date.now() > login.until) {
+            refreshing = refreshing || token('refresh_token', { refresh_token: login.refresh })
+              .catch(function (e) {
+                if (e instanceof TypeError) throw e; // No internet: keep the login.
+                save(null); show(); throw new Error('Please sign in again');
+              })
+              .finally(function () { refreshing = null; });
+            await refreshing;
+          }
+          return login.access;
+        }
+        async function call(fn, args) {
+          var res = await fetch(URL_ + '/rest/v1/rpc/' + fn, {
+            method: 'POST', body: JSON.stringify(args || {}),
+            headers: { apikey: KEY, Authorization: 'Bearer ' + (await access()), 'Content-Type': 'application/json' },
+          });
+          if (!res.ok) throw new Error(await readError(res));
+          var text = await res.text();
+          return text ? JSON.parse(text) : null;
+        }
+        // XHR rather than fetch, for upload progress.
+        async function upload(bucket, path, file, type, onProgress) {
+          var t = await access();
+          await new Promise(function (ok, fail) {
+            var x = new XMLHttpRequest();
+            x.open('POST', URL_ + '/storage/v1/object/' + bucket + '/' + path);
+            x.setRequestHeader('apikey', KEY); x.setRequestHeader('Authorization', 'Bearer ' + t); x.setRequestHeader('Content-Type', type);
+            x.upload.onprogress = function (e) { if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total); };
+            x.onload = function () {
+              if (x.status < 300) return ok();
+              var m = ''; try { m = JSON.parse(x.responseText).message; } catch (e) {}
+              fail(new Error(m || 'The upload failed (' + x.status + ')'));
+            };
+            x.onerror = function () { fail(new Error('The upload failed. Check your internet.')); };
+            x.send(file);
+          });
+          return URL_ + '/storage/v1/object/public/' + bucket + '/' + path;
+        }
+        // Only files on LT1's own storage. A leftover file is harmless, so this never stops a delete.
+        async function removeFiles(urls) {
+          for (var bucket of ['tracks-media', 'avatars']) {
+            var start = URL_ + '/storage/v1/object/public/' + bucket + '/';
+            var paths = urls.filter(function (u) { return u && u.indexOf(start) === 0; }).map(function (u) { return decodeURIComponent(u.slice(start.length)); });
+            if (!paths.length) continue;
+            try {
+              await fetch(URL_ + '/storage/v1/object/' + bucket, {
+                method: 'DELETE', body: JSON.stringify({ prefixes: paths }),
+                headers: { apikey: KEY, Authorization: 'Bearer ' + (await access()), 'Content-Type': 'application/json' },
+              });
+            } catch (e) { console.warn('[LT1] file left behind', e); }
+          }
+        }
+        async function reload() { people = await call('lt1_list'); show(); }
+        /** Runs a button's work once, with the button off meanwhile, and shows what went wrong. */
+        async function busy(button, work) {
+          button.disabled = true;
+          try { await work(); } catch (e) { note(e instanceof TypeError ? 'Cannot reach LT1. Check your internet, or LT1 may be paused.' : e.message, true); }
+          button.disabled = false;
+        }
+
+        // ── Dialogs ───────────────────────────────────────────────────────
+        function dialog(title, kids, action, danger, work) {
+          var go = el('button', { class: danger ? 'danger' : 'main', textContent: action, type: 'submit' });
+          var form = el('form', { onsubmit: function (e) {
+            e.preventDefault();
+            busy(go, async function () { await work(); d.close(); });
+          } }, [el('h2', { textContent: title })].concat(kids, el('div', { class: 'row' }, [
+            el('button', { type: 'button', textContent: 'Cancel', onclick: function () { d.close(); } }), go])));
+          var d = el('dialog', { onclose: function () { d.remove(); } }, [form]);
+          document.body.append(d); d.showModal();
+        }
+        function confirmDelete(title, text, work) {
+          dialog(title, [el('p', { class: 'muted', textContent: text })], 'Delete', true, work);
+        }
+        function field(label, input) { return el('label', { class: 'field', textContent: label }, [input]); }
+        function editPerson(p) {
+          var name = el('input', { type: 'text', required: true, maxLength: 80, value: p ? p.name || '' : '' });
+          var bio = el('textarea', { rows: 3, maxLength: 500, value: p ? p.bio || '' : 'Test account, not the real artist.' });
+          dialog(p ? 'Edit profile' : 'New profile', [field('Name', name), field('Bio', bio)], p ? 'Save' : 'Create', false, async function () {
+            var id = await call('lt1_save_person', { p_id: p ? p.id : null, p_name: name.value, p_bio: bio.value, p_photo: p ? p.photo : null });
+            openId = id; await reload(); note(p ? 'Saved' : 'Profile created. Add a photo and songs.');
+          });
+        }
+
+        // ── Pictures ──────────────────────────────────────────────────────
+        function face(p) {
+          return el('span', { class: 'face' }, [p.photo ? el('img', { src: p.photo, alt: '' }) : (p.name || '?').charAt(0).toUpperCase()]);
+        }
+        function imagePicker(label, onFile) {
+          return el('input', { type: 'file', class: 'sr', accept: Object.values(IMAGE).join(','), 'aria-label': label, onchange: function (e) {
+            var f = e.target.files[0]; e.target.value = '';
+            if (!f) return;
+            if (!IMAGE[ext(f.name)]) return note('Pick a JPG, PNG or WebP picture', true);
+            if (f.size > 10 * 1024 * 1024) return note('That picture is over 10 MB', true);
+            busy(e.target, function () { return onFile(f); });
+          } });
+        }
+        async function setPhoto(p, f) {
+          note('Uploading the photo…');
+          var url = await upload('avatars', p.id + '/' + uuid() + '.' + ext(f.name), f, IMAGE[ext(f.name)]);
+          await call('lt1_save_person', { p_id: p.id, p_name: p.name, p_bio: p.bio, p_photo: url });
+          await removeFiles([p.photo]); await reload(); note('Photo saved');
+        }
+        async function setCover(p, s, f) {
+          note('Uploading the cover…');
+          var url = await upload('tracks-media', p.id + '/' + s.id + '/cover-' + uuid().slice(0, 8) + '.' + ext(f.name), f, IMAGE[ext(f.name)]);
+          await call('lt1_save_song', { p_id: s.id, p_person: p.id, p_title: s.title, p_url: s.url, p_cover: url });
+          await removeFiles([s.cover]); await reload(); note('Cover saved');
+        }
+
+        // ── Songs ─────────────────────────────────────────────────────────
+        async function addSongs(p, files) {
+          var list = document.getElementById('sending');
+          var jobs = Array.from(files).map(function (f) {
+            var fill = el('i');
+            var text = el('span', { class: 'muted', textContent: 'Waiting…' });
+            list.append(el('div', { class: 'song' }, [el('b', { textContent: f.name }), ' ', text, el('div', { class: 'bar' }, [fill])]));
+            return { f: f, fill: fill, text: text };
+          });
+          var added = 0, failed = 0;
+          uploads += 1;
+          for (var j of jobs) {
+            var type = SONG[ext(j.f.name)];
+            try {
+              if (!type) throw new Error('Not a song or video Livil can play');
+              if (j.f.size > MAX) throw new Error('Over 50 MB, too big for LT1');
+              var id = uuid();
+              j.text.textContent = 'Uploading…';
+              var url = await upload('tracks-media', p.id + '/' + id + '/media.' + ext(j.f.name), j.f, type, (function (fill) {
+                return function (part) { fill.style.width = part * 100 + '%'; };
+              })(j.fill));
+              try {
+                await call('lt1_save_song', { p_id: id, p_person: p.id, p_title: j.f.name.replace(/\.[^.]+$/, ''), p_url: url, p_cover: null });
+              } catch (e) { await removeFiles([url]); throw e; }
+              j.text.textContent = 'Added'; added += 1;
+            } catch (e) { j.text.textContent = e.message; j.text.style.color = '#ef4444'; failed += 1; }
+          }
+          uploads -= 1;
+          if (added) { people = await call('lt1_list').catch(function () { return people; }); }
+          // Failed files stay listed with their reason until the page is changed.
+          if (openId === p.id && !uploads && !failed) show();
+          if (openId === p.id && !uploads && failed && added) { var keep = document.getElementById('sending'); show(); document.getElementById('sending').replaceWith(keep); }
+          note(added + (added === 1 ? ' song added' : ' songs added') + (failed ? ', ' + failed + ' not added' : ''), failed > 0);
+        }
+        function songRow(p, s) {
+          var video = /\.(mp4|mov)$/i.test(s.url);
+          return el('div', { class: 'song' }, [
+            el('div', { class: 'row' }, [
+              el('label', { class: 'cover', title: 'Change the cover' }, [
+                s.cover ? el('img', { src: s.cover, alt: '' }) : 'Add cover',
+                imagePicker('Cover for ' + s.title, function (f) { return setCover(p, s, f); })]),
+              el('b', { class: 'grow', textContent: s.title }),
+              el('button', { class: 'link', textContent: 'Rename', 'aria-label': 'Rename ' + s.title, onclick: function () {
+                var t = el('input', { type: 'text', required: true, maxLength: 120, value: s.title });
+                dialog('Rename song', [field('Title', t)], 'Save', false, async function () {
+                  await call('lt1_save_song', { p_id: s.id, p_person: p.id, p_title: t.value, p_url: s.url, p_cover: s.cover });
+                  await reload(); note('Saved');
+                });
+              } }),
+              el('button', { class: 'link del', textContent: 'Delete', 'aria-label': 'Delete ' + s.title, onclick: function () {
+                confirmDelete('Delete "' + s.title + '"?', 'The song, its post, and its likes and comments are removed from LT1.', async function () {
+                  await call('lt1_delete_song', { p_id: s.id }); await removeFiles([s.url, s.cover]); await reload(); note('Song deleted');
+                });
+              } })]),
+            el(video ? 'video' : 'audio', { controls: true, preload: 'none', src: s.url })]);
+        }
+
+        // ── Screens ───────────────────────────────────────────────────────
+        function signIn() {
+          var email = el('input', { type: 'email', required: true, autocomplete: 'username' });
+          var pass = el('input', { type: 'password', required: true, autocomplete: 'current-password' });
+          var go = el('button', { class: 'main', textContent: 'Sign in', type: 'submit' });
+          return [el('form', { style: 'max-width:380px;margin:8vh auto 0', onsubmit: function (e) {
+            e.preventDefault();
+            busy(go, async function () {
+              await token('password', { email: email.value.trim(), password: pass.value });
+              try { await reload(); } catch (err) { save(null); show(); throw err; }
+            });
+          } }, [el('h1', { textContent: 'Sign in to LT1' }), el('p', { class: 'muted', textContent: 'Use your LT1 login, not your real Livil account.' }),
+            field('Email', email), field('Password', pass), go])];
+        }
+        function listScreen() {
+          return [
+            el('div', { class: 'row' }, [el('h1', { class: 'grow', textContent: 'Profiles' }),
+              el('button', { class: 'main', textContent: 'New profile', onclick: function () { editPerson(null); } })]),
+            el('div', { class: 'grid' }, people.map(function (p) {
+              var n = p.songs.length;
+              return el('button', { class: 'person', onclick: function () { openId = p.id; show(); scrollTo(0, 0); } }, [
+                face(p), el('span', { textContent: p.name || p.username }), el('span', { class: 'muted', textContent: n === 1 ? '1 song' : n + ' songs' })]);
+            }))];
+        }
+        function personScreen(p) {
+          var picker = el('input', { type: 'file', multiple: true, class: 'sr', accept: Object.keys(SONG).map(function (k) { return '.' + k; }).join(','), onchange: function (e) {
+            var files = Array.from(e.target.files); e.target.value = ''; addSongs(p, files);
+          } });
+          var drop = el('div', { class: 'drop',
+            ondragover: function (e) { e.preventDefault(); drop.classList.add('over'); },
+            ondragleave: function () { drop.classList.remove('over'); },
+            ondrop: function (e) { e.preventDefault(); drop.classList.remove('over'); addSongs(p, e.dataTransfer.files); },
+          }, [el('label', { class: 'file main' }, ['Add songs', picker]),
+            el('p', { class: 'muted', textContent: 'or drop files here. The file name becomes the title. Up to 50 MB each.' })]);
+          return [
+            el('button', { class: 'link', textContent: '← All profiles', onclick: function () { openId = null; show(); } }),
+            el('div', { class: 'row', style: 'margin-top:12px' }, [face(p),
+              el('div', { class: 'grow' }, [el('h1', { textContent: p.name || p.username }), el('div', { class: 'muted', textContent: '@' + p.username + ' · signs in as ' + p.email })])]),
+            p.bio && el('p', { class: 'muted', style: 'white-space:pre-line', textContent: p.bio }),
+            el('div', { class: 'row', style: 'margin-top:12px' }, [
+              el('label', { class: 'file' }, [p.photo ? 'Change photo' : 'Add photo', imagePicker('Profile photo', function (f) { return setPhoto(p, f); })]),
+              el('button', { textContent: 'Edit', onclick: function () { editPerson(p); } }),
+              !p.fixed && el('button', { class: 'link del', textContent: 'Delete profile', onclick: function () {
+                confirmDelete('Delete ' + (p.name || p.username) + '?', 'The profile and its ' + (p.songs.length === 1 ? '1 song' : p.songs.length + ' songs') + ' are removed from LT1. This cannot be undone.', async function () {
+                  await call('lt1_delete_person', { p_id: p.id });
+                  await removeFiles([p.photo].concat(p.songs.flatMap(function (s) { return [s.url, s.cover]; })));
+                  openId = null; await reload(); note('Profile deleted');
+                });
+              } })]),
+            drop, el('div', { id: 'sending' })].concat(p.songs.map(function (s) { return songRow(p, s); }));
+        }
+        function show() {
+          out.hidden = !login;
+          var p = people.find(function (x) { return x.id === openId; });
+          app.replaceChildren.apply(app, (!login ? signIn() : p ? personScreen(p) : listScreen()).filter(Boolean));
+        }
+        out.onclick = function () { save(null); people = []; openId = null; show(); };
+        window.addEventListener('beforeunload', function (e) { if (uploads) e.preventDefault(); });
+        // A file dropped beside the box would otherwise replace the page.
+        ['dragover', 'drop'].forEach(function (k) { window.addEventListener(k, function (e) { e.preventDefault(); }); });
+
+        if (login) {
+          app.append(el('p', { class: 'muted', textContent: 'Loading…' }));
+          reload().catch(function (e) {
+            if (!login) return note(e.message, true);
+            app.replaceChildren(el('p', { textContent: e instanceof TypeError ? 'Cannot reach LT1. Check your internet, or LT1 may be paused.' : e.message }),
+              el('button', { textContent: 'Try again', onclick: function () { location.reload(); } }));
+          });
+        } else show();
+      })();
+    </script>
+  </body>
+</html>
