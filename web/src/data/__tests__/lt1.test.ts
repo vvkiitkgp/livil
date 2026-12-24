@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { imageProblem, songProblem, titleFromFile } from '../lt1';
+import { imageProblem, songProblem, titleFromFile, uniqueCredits, withUploader } from '../lt1';
 
 describe('LT1 page', () => {
   it('always talks to LT1, whatever backend the dashboard was built for', () => {
@@ -19,5 +19,14 @@ describe('LT1 page', () => {
   it('takes the title from the file name', () => {
     expect(titleFromFile("Mr. Song (Don't Stop).mp3")).toBe("Mr. Song (Don't Stop)");
     expect(titleFromFile(`${'x'.repeat(200)}.mp3`)).toHaveLength(120);
+  });
+
+  it('always gives the uploader a row of their own, first', () => {
+    const me = { id: 'me', name: 'Me', username: 'me_test' };
+    const guest = { person: null, name: 'Guest', role: 'Vocals' };
+    expect(withUploader([guest], me)).toEqual([{ person: 'me', name: 'Me', role: '' }, guest]);
+    const mine = [{ person: 'me', name: 'Me', role: 'Drums' }, { person: 'me', name: 'Me', role: 'Mixing' }];
+    expect(withUploader([guest, ...mine], me)).toEqual([mine[0], guest, mine[1]]);
+    expect(uniqueCredits([mine[0], mine[0], mine[1]])).toEqual(mine);
   });
 });

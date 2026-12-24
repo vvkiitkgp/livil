@@ -10,11 +10,13 @@ import { FileButton } from './Lt1FileButton';
 export function detailsProblem(d: SongDetails): string | null {
   if (!d.title.trim()) return 'Give it a title';
   if (d.credits.some(c => !c.person && !c.name.trim())) return 'Name every collaborator';
-  if (d.credits.some(c => !c.role.trim())) return 'Pick a role for every collaborator';
+  if (d.credits.some(c => !c.role.trim())) return 'Pick a role for the uploader and every collaborator';
   return null;
 }
 
-export function SongForm({ label, details, savedCover, people, roles, disabled, onChange, onCover, onCreateProfile, onRole }: {
+export function SongForm({ uploader, label, details, savedCover, people, roles, disabled, onChange, onCover, onCreateProfile, onRole }: {
+  /** Always the first credit. It can change role but not be removed. */
+  uploader: Lt1Person;
   /** Tells the songs apart for screen readers when several are open. */
   label: string;
   details: SongDetails;
@@ -48,9 +50,9 @@ export function SongForm({ label, details, savedCover, people, roles, disabled, 
           <TextField label="Song name" maxLength={120} value={details.title} onChange={e => onChange({ ...details, title: e.target.value })} />
         </div>
       </div>
-      <p className="field__label">Collaborators</p>
+      <p className="field__label">Uploader and collaborators</p>
       {details.credits.map((credit, i) => (
-        <CreditRow key={i} credit={credit} people={people} roles={roles} onCreateProfile={onCreateProfile}
+        <CreditRow key={i} fixed={i === 0 && credit.person === uploader.id} credit={credit} people={people} roles={roles} onCreateProfile={onCreateProfile}
           onChange={next => {
             setCredits(details.credits.map((c, j) => (j === i ? next : c)));
           }}
@@ -63,8 +65,8 @@ export function SongForm({ label, details, savedCover, people, roles, disabled, 
   );
 }
 
-function CreditRow({ credit, people, roles, onChange, onRole, onRemove, onCreateProfile }: {
-  credit: Lt1Credit; people: Lt1Person[]; roles: string[]; onChange: (c: Lt1Credit) => void;
+function CreditRow({ fixed, credit, people, roles, onChange, onRole, onRemove, onCreateProfile }: {
+  fixed: boolean; credit: Lt1Credit; people: Lt1Person[]; roles: string[]; onChange: (c: Lt1Credit) => void;
   onRole?: (c: Lt1Credit) => void; onRemove: () => void; onCreateProfile: (name: string) => void;
 }) {
   const known = [...ROLES, ...AI_ROLES, ...roles];
@@ -73,14 +75,16 @@ function CreditRow({ credit, people, roles, onChange, onRole, onRemove, onCreate
   const pickRole = (role: string) => { onChange({ ...credit, role }); if (role) onRole?.({ ...credit, role }); };
   return (
     <div className="lt1__credit">
-      <select className="field__input" aria-label={`Profile for ${who}`} value={credit.person ?? ''}
-        onChange={e => {
-          const p = people.find(x => x.id === e.target.value);
-          onChange(p ? { ...credit, person: p.id, name: p.name || p.username } : { ...credit, person: null });
-        }}>
-        <option value="">No profile, name only</option>
-        {people.map(p => <option key={p.id} value={p.id}>{p.name || p.username}</option>)}
-      </select>
+      {fixed ? <span className="lt1__uploader"><strong>{who}</strong><span className="hint">Uploader</span></span> : (
+        <select className="field__input" aria-label={`Profile for ${who}`} value={credit.person ?? ''}
+          onChange={e => {
+            const p = people.find(x => x.id === e.target.value);
+            onChange(p ? { ...credit, person: p.id, name: p.name || p.username } : { ...credit, person: null });
+          }}>
+          <option value="">No profile, name only</option>
+          {people.map(p => <option key={p.id} value={p.id}>{p.name || p.username}</option>)}
+        </select>
+      )}
       {typing ? (
         <input className="field__input" aria-label={`Custom role for ${who}`} placeholder="Type the role" maxLength={40} autoFocus value={credit.role}
           onChange={e => onChange({ ...credit, role: e.target.value })}
@@ -96,7 +100,7 @@ function CreditRow({ credit, people, roles, onChange, onRole, onRemove, onCreate
           <optgroup label="Made with AI">{AI_ROLES.map(r => <option key={r}>{r}</option>)}</optgroup>
         </select>
       )}
-      <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${who}`} onClick={onRemove}>Remove</Button>
+      {!fixed && <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${who}`} onClick={onRemove}>Remove</Button>}
       {!credit.person && (
         <div className="lt1__noprofile">
           <input className="field__input" aria-label="Collaborator name" placeholder="Name" maxLength={60} value={credit.name}
