@@ -5,26 +5,43 @@
  * an LT1 login, not a Livil account. Everything goes through data/lt1.ts, which can only
  * reach LT1, so this page is harmless on livil-music.com.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalLayer } from '../components/ModalLayer';
 import { PasswordField, TextArea, TextField } from '../components/TextField';
 import {
-  addSong, deletePerson, deleteSong, explain, IMAGE_ACCEPT, imageProblem, isVideo, listPeople, lt1,
-  renameSong, savePerson, setCover, setPhoto, SONG_ACCEPT, songProblem, type Lt1Person, type Lt1Song,
+  addSong, deletePerson, deleteSong, explain, IMAGE_ACCEPT, imageProblem, isVideo, listPeople, listRoles, lt1,
+  savePerson, setPhoto, SONG_ACCEPT, songProblem, titleFromFile, updateSong,
+  type Lt1Credit, type Lt1Person, type Lt1Song, type SongDetails,
 } from '../data/lt1';
+import { nameKey, readSongTags } from '../upload/songTags';
+import { FileButton } from './Lt1FileButton';
+import { detailsProblem, SongForm } from './Lt1SongForm';
 import './lt1.css';
 
-type Sending = { key: string; name: string; part: number; state: string; failed?: boolean };
+/** A song picked but not on LT1 yet. */
+type Draft = SongDetails & {
+  key: string; file: File; seconds: number | null;
+  state: 'reading' | 'ready' | 'sending' | 'refused'; part: number; error?: string;
+};
 type Open =
   | { kind: 'person'; person: Lt1Person | null }
-  | { kind: 'rename'; person: Lt1Person; song: Lt1Song }
   | { kind: 'delete-person'; person: Lt1Person }
   | { kind: 'delete-song'; song: Lt1Song };
 
 const count = (n: number) => (n === 1 ? '1 song' : `${n} songs`);
+const byName = (people: Lt1Person[], name: string) => people.find(p => nameKey(p.name ?? '') === nameKey(name));
+
+/** The file's artists as collaborators, tied to the profiles that already exist. */
+function creditsFor(artists: string[], owner: Lt1Person, people: Lt1Person[]): Lt1Credit[] {
+  const credits = artists.map(name => {
+    const p = byName([owner, ...people], name);
+    return { person: p?.id ?? null, name: p?.name || name, role: '' };
+  });
+  return credits.length ? credits : [{ person: owner.id, name: owner.name || owner.username, role: '' }];
+}
 
 export function Lt1() {
   const [people, setPeople] = useState<Lt1Person[] | null>(null);
@@ -33,11 +50,16 @@ export function Lt1() {
   const [open, setOpen] = useState<Open | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  /** Uploads by person, so leaving a profile and coming back still shows its uploads. */
-  const [sending, setSending] = useState<Record<string, Sending[]>>({});
-  const uploading = Object.values(sending).flat().some(s => !s.failed);
+  /** By person, so leaving a profile and coming back still shows its songs. */
+  const [drafts, setDrafts] = useState<Record<string, Draft[]>>({});
+  const [roles, setRoles] = useState<string[]>([]);
+  const waiting = Object.values(drafts).flat().some(d => d.state !== 'refused');
 
-  const reload = useCallback(async () => setPeople(await listPeople()), []);
+  const reload = useCallback(async () => {
+    const [list, used] = await Promise.all([listPeople(), listRoles()]);
+    setPeople(list);
+    setRoles(used);
+  }, []);
 
   useEffect(() => {
     void lt1.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -57,13 +79,13 @@ export function Lt1() {
     return () => clearTimeout(t);
   }, [note]);
 
-  // Closing the tab halfway would lose the upload.
+  // Closing the tab would lose the songs not added yet.
   useEffect(() => {
-    if (!uploading) return;
+    if (!waiting) return;
     const stop = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', stop);
     return () => window.removeEventListener('beforeunload', stop);
-  }, [uploading]);
+  }, [waiting]);
 
   // A file dropped beside the box would otherwise replace the page.
   useEffect(() => {
@@ -81,38 +103,70 @@ export function Lt1() {
       await reload();
       setOpen(null);
       setNote({ text: done });
+      return true;
     } catch (e) {
       setNote({ text: explain(e), bad: true });
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const sendSongs = async (person: Lt1Person, files: File[]) => {
-    const patch = (key: string, change: Partial<Sending>) =>
-      setSending(all => ({ ...all, [person.id]: (all[person.id] ?? []).map(s => (s.key === key ? { ...s, ...change } : s)) }));
-    const jobs = files.map(file => ({ key: crypto.randomUUID(), file }));
-    // Earlier failures are cleared by the next try.
-    setSending(all => ({
-      ...all,
-      [person.id]: [...(all[person.id] ?? []).filter(s => !s.failed), ...jobs.map(j => ({ key: j.key, name: j.file.name, part: 0, state: 'Waiting' }))],
-    }));
+  const patchDraft = (personId: string, key: string, change: Partial<Draft>) =>
+    setDrafts(all => ({ ...all, [personId]: (all[personId] ?? []).map(d => (d.key === key ? { ...d, ...change } : d)) }));
+
+  /** Reads each file's own details into a form. Nothing is sent yet. */
+  const pickSongs = async (person: Lt1Person, files: File[]) => {
+    const added: Draft[] = files.map(file => {
+      const error = songProblem(file) ?? undefined;
+      return { key: crypto.randomUUID(), file, seconds: null, state: error ? 'refused' : 'reading', part: 0, error, title: titleFromFile(file.name), credits: [], cover: null };
+    });
+    setDrafts(all => ({ ...all, [person.id]: [...(all[person.id] ?? []).filter(d => d.state !== 'refused'), ...added] }));
+    for (const d of added.filter(x => x.state === 'reading')) {
+      const tags = await readSongTags(d.file, (people ?? []).map(p => p.name ?? ''));
+      patchDraft(person.id, d.key, {
+        state: 'ready', title: tags.title ?? d.title, seconds: tags.seconds, credits: creditsFor(tags.artists, person, people ?? []),
+        cover: tags.cover && !imageProblem(tags.cover) ? tags.cover : null,
+      });
+    }
+  };
+
+  const sendDrafts = async (person: Lt1Person, list: Draft[]) => {
     let added = 0;
-    for (const { key, file } of jobs) {
+    list.forEach(d => patchDraft(person.id, d.key, { state: 'sending', part: 0, error: undefined }));
+    for (const d of list) {
       try {
-        const problem = songProblem(file);
-        if (problem) throw new Error(problem);
-        patch(key, { state: 'Uploading' });
-        await addSong(person, file, part => patch(key, { part }));
+        await addSong(person, d.file, d, d.seconds, part => patchDraft(person.id, d.key, { part }));
         added += 1;
         await reload().catch(() => {});
-        setSending(all => ({ ...all, [person.id]: (all[person.id] ?? []).filter(s => s.key !== key) }));
+        setDrafts(all => ({ ...all, [person.id]: (all[person.id] ?? []).filter(x => x.key !== d.key) }));
       } catch (e) {
-        patch(key, { state: explain(e), failed: true });
+        patchDraft(person.id, d.key, { state: 'ready', error: explain(e) });
       }
     }
-    const failed = jobs.length - added;
+    const failed = list.length - added;
     setNote({ text: `${count(added)} added${failed ? `, ${failed} not added` : ''}`, bad: failed > 0 });
+  };
+
+  /** Ties every waiting collaborator of that name to the new profile. */
+  const createProfile = async (name: string): Promise<string | null> => {
+    let id: string | null = null;
+    await run(async () => {
+      id = await savePerson(null, name, 'Test account, not the real artist.');
+      const link = (c: Lt1Credit) => (!c.person && nameKey(c.name) === nameKey(name) ? { ...c, person: id } : c);
+      setDrafts(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.map(d => ({ ...d, credits: d.credits.map(link) }))])));
+    }, `Profile created for ${name}`);
+    return id;
+  };
+
+  /** Gives the same artist's role to their other waiting songs, where none is picked yet. */
+  const spreadRole = (personId: string, from: Lt1Credit) => {
+    const same = (c: Lt1Credit) => (from.person ? c.person === from.person : !c.person && nameKey(c.name) === nameKey(from.name));
+    setDrafts(all => ({
+      ...all,
+      [personId]: (all[personId] ?? []).map(d => (d.state === 'sending' || d.credits.some(c => same(c) && c.role) ? d
+        : { ...d, credits: d.credits.map(c => (same(c) ? { ...c, role: from.role } : c)) })),
+    }));
   };
 
   const pickImage = (file: File, work: () => Promise<unknown>, done: string) => {
@@ -138,14 +192,23 @@ export function Lt1() {
             {note?.bad && <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>Try again</Button>}</div>
         ) : person ? (
           <Person
+            key={person.id}
             person={person}
+            people={people}
+            roles={roles}
             busy={busy}
-            sending={sending[person.id] ?? []}
+            drafts={drafts[person.id] ?? []}
             onBack={() => setSelected(null)}
             onOpen={setOpen}
-            onSongs={files => void sendSongs(person, files)}
+            onSongs={files => void pickSongs(person, files)}
+            onDraft={(key, change) => patchDraft(person.id, key, change)}
+            onDropDraft={key => setDrafts(all => ({ ...all, [person.id]: (all[person.id] ?? []).filter(d => d.key !== key) }))}
+            onSend={list => void sendDrafts(person, list)}
+            onRole={c => spreadRole(person.id, c)}
+            onCreateProfile={createProfile}
+            onSave={(song, details) => run(() => updateSong(person, song, details), 'Saved')}
+            onNote={text => setNote({ text, bad: true })}
             onPhoto={f => pickImage(f, () => setPhoto(person, f), 'Photo saved')}
-            onCover={(s, f) => pickImage(f, () => setCover(person, s, f), 'Cover saved')}
           />
         ) : (
           <>
@@ -176,11 +239,6 @@ export function Lt1() {
           onSubmit={(name, bio) => void run(async () => setSelected(await savePerson(open.person, name, bio)),
             open.person ? 'Saved' : 'Profile created. Add a photo and songs.')}
         />
-      )}
-      {open?.kind === 'rename' && (
-        <FormDialog title="Rename song" action="Save" field="Title" value={open.song.title} max={120}
-          busy={busy} onClose={() => setOpen(null)}
-          onSubmit={title => void run(() => renameSong(open.person, open.song, title), 'Saved')} />
       )}
       {open?.kind === 'delete-song' && (
         <ConfirmDialog title={`Delete "${open.song.title}"?`} body="The song, its post, and its likes and comments are removed from LT1."
@@ -258,26 +316,22 @@ function FormDialog({ title, action, field, value, max, bio, busy, onClose, onSu
   );
 }
 
-/** A real button that opens the file picker, so it works from the keyboard too. */
-function FileButton({ label, name, accept, multiple, className, disabled, onFiles, children }: {
-  label: string; name?: string; accept: string; multiple?: boolean; className: string; disabled?: boolean;
-  onFiles: (files: File[]) => void; children?: React.ReactNode;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <button type="button" className={className} disabled={disabled} aria-label={name} onClick={() => input.current?.click()}>{children ?? label}</button>
-      <input ref={input} type="file" hidden accept={accept} multiple={multiple} data-pick={name ?? label}
-        onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) onFiles(files); }} />
-    </>
-  );
-}
-
-function Person({ person, busy, sending, onBack, onOpen, onSongs, onPhoto, onCover }: {
-  person: Lt1Person; busy: boolean; sending: Sending[]; onBack: () => void; onOpen: (o: Open) => void;
-  onSongs: (files: File[]) => void; onPhoto: (file: File) => void; onCover: (song: Lt1Song, file: File) => void;
+function Person({ person, people, roles, busy, drafts, onBack, onOpen, onSongs, onPhoto, onDraft, onDropDraft, onSend, onRole, onCreateProfile, onSave, onNote }: {
+  person: Lt1Person; people: Lt1Person[]; roles: string[]; busy: boolean; drafts: Draft[];
+  onBack: () => void; onOpen: (o: Open) => void; onSongs: (files: File[]) => void; onPhoto: (file: File) => void;
+  onDraft: (key: string, change: Partial<Draft>) => void; onDropDraft: (key: string) => void; onSend: (drafts: Draft[]) => void;
+  onRole: (credit: Lt1Credit) => void; onCreateProfile: (name: string) => Promise<string | null>;
+  onSave: (song: Lt1Song, details: SongDetails) => Promise<boolean>; onNote: (text: string) => void;
 }) {
   const [over, setOver] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const ready = drafts.filter(d => d.state === 'ready');
+  const complete = ready.filter(d => !detailsProblem(d));
+  const sending = drafts.some(d => d.state === 'sending');
+  const takeImage = (file: File, apply: (f: File) => void) => {
+    const problem = imageProblem(file);
+    if (problem) onNote(problem); else apply(file);
+  };
   return (
     <>
       <Button variant="ghost" size="sm" onClick={onBack}>← All profiles</Button>
@@ -299,27 +353,102 @@ function Person({ person, busy, sending, onBack, onOpen, onSongs, onPhoto, onCov
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); onSongs([...e.dataTransfer.files]); }}>
         <FileButton label="Add songs" accept={SONG_ACCEPT} multiple className="btn btn--primary btn--lg" onFiles={onSongs} />
-        <p className="hint">or drop files here. The file name becomes the title. Up to 50 MB each.</p>
+        <p className="hint">or drop files here. The song name, artists and cover are read from each file. Up to 50 MB each.</p>
       </div>
-      {sending.map(s => (
-        <div key={s.key} className="lt1__song">
-          <strong>{s.name}</strong> <span className={s.failed ? 'lt1__error' : 'hint'}>{s.state}</span>
-          {!s.failed && <div className="lt1__bar"><i style={{ width: `${s.part * 100}%` }} /></div>}
+
+      {drafts.map(d => (
+        <div key={d.key} className="lt1__song">
+          <div className="lt1__row">
+            <span className="hint lt1__grow">{d.file.name}{d.state === 'reading' && ' · Reading…'}{d.state === 'sending' && ' · Uploading…'}</span>
+            {d.state !== 'sending' && <Button size="sm" variant="ghost" aria-label={`Discard ${d.file.name}`} onClick={() => onDropDraft(d.key)}>Discard</Button>}
+          </div>
+          {d.error && <p className="lt1__error" role="alert">{d.error}</p>}
+          {(d.state === 'ready' || d.state === 'sending') && (
+            <SongForm label={d.file.name} details={d} savedCover={null} people={people} roles={roles} disabled={busy || d.state === 'sending'}
+              onChange={({ title, credits }) => onDraft(d.key, { title, credits })}
+              onCover={f => takeImage(f, cover => onDraft(d.key, { cover }))}
+              onRole={onRole} onCreateProfile={name => void onCreateProfile(name)} />
+          )}
+          {d.state === 'sending' && <div className="lt1__bar"><i style={{ width: `${d.part * 100}%` }} /></div>}
         </div>
       ))}
+      {ready.length > 0 && (
+        <div className="lt1__send">
+          <Button size="lg" disabled={!complete.length || busy || sending} onClick={() => onSend(complete)}>
+            {complete.length ? `Add ${count(complete.length)}` : 'Add songs to LT1'}
+          </Button>
+          {complete.length < ready.length && (
+            <span className="hint">{complete.length ? `${count(ready.length - complete.length)} not ready: ` : ''}{detailsProblem(ready.find(d => detailsProblem(d))!)}</span>
+          )}
+        </div>
+      )}
+
       {person.songs.map(s => (
         <div key={s.id} className="lt1__song">
-          <div className="lt1__row">
-            <FileButton label="Add cover" name={`Cover for ${s.title}`} accept={IMAGE_ACCEPT} disabled={busy} className="lt1__cover" onFiles={([f]) => onCover(s, f)}>
-              {s.cover ? <img src={s.cover} alt="" /> : 'Add cover'}
-            </FileButton>
-            <strong className="lt1__grow">{s.title}</strong>
-            <Button size="sm" variant="ghost" aria-label={`Rename ${s.title}`} onClick={() => onOpen({ kind: 'rename', person, song: s })}>Rename</Button>
-            <Button size="sm" variant="ghost" aria-label={`Delete ${s.title}`} onClick={() => onOpen({ kind: 'delete-song', song: s })}>Delete</Button>
-          </div>
-          {isVideo(s.url) ? <video controls preload="none" src={s.url} /> : <audio controls preload="none" src={s.url} />}
+          {editing === s.id ? (
+            <SongEditor person={person} song={s} people={people} roles={roles} busy={busy} onClose={() => setEditing(null)}
+              onSave={onSave} onCreateProfile={onCreateProfile} onNote={onNote} takeImage={takeImage} />
+          ) : (
+            <>
+              <div className="lt1__row">
+                <span className="lt1__cover">{s.cover ? <img src={s.cover} alt="" /> : '♪'}</span>
+                <div className="lt1__grow">
+                  <strong>{s.title}</strong>
+                  <p className="hint">{s.credits.length ? s.credits.map(c => `${c.name} (${c.role})`).join(', ') : 'No collaborators yet'}</p>
+                </div>
+                <Button size="sm" variant="ghost" aria-label={`Edit ${s.title}`} onClick={() => setEditing(s.id)}>Edit</Button>
+                <Button size="sm" variant="ghost" aria-label={`Delete ${s.title}`} onClick={() => onOpen({ kind: 'delete-song', song: s })}>Delete</Button>
+              </div>
+              {isVideo(s.url) ? <video controls preload="none" src={s.url} /> : <audio controls preload="none" src={s.url} />}
+            </>
+          )}
         </div>
       ))}
+    </>
+  );
+}
+
+function SongEditor({ person, song, people, roles, busy, onClose, onSave, onCreateProfile, onNote, takeImage }: {
+  person: Lt1Person; song: Lt1Song; people: Lt1Person[]; roles: string[]; busy: boolean; onClose: () => void;
+  onSave: (song: Lt1Song, details: SongDetails) => Promise<boolean>; onCreateProfile: (name: string) => Promise<string | null>;
+  onNote: (text: string) => void; takeImage: (file: File, apply: (f: File) => void) => void;
+}) {
+  const [details, setDetails] = useState<SongDetails>({ title: song.title, credits: song.credits, cover: null });
+  const [reading, setReading] = useState(false);
+  const problem = detailsProblem(details);
+  /** For songs added before this page read files, or saved without their details. */
+  const readFile = async () => {
+    setReading(true);
+    try {
+      const res = await fetch(song.url);
+      if (!res.ok) throw new Error('LT1 could not open the song file');
+      const tags = await readSongTags(await res.blob(), people.map(p => p.name ?? ''));
+      if (!tags.title && !tags.artists.length && !tags.cover) { onNote('This file has no details inside it'); return; }
+      setDetails(d => ({
+        title: tags.title ?? d.title,
+        cover: tags.cover && !imageProblem(tags.cover) ? tags.cover : d.cover,
+        credits: [...d.credits, ...(tags.artists.length ? creditsFor(tags.artists, person, people) : [])
+          .filter(c => !d.credits.some(x => nameKey(x.name) === nameKey(c.name)))],
+      }));
+    } catch (e) {
+      onNote(explain(e));
+    } finally {
+      setReading(false);
+    }
+  };
+  return (
+    <>
+      <SongForm label={song.title} details={details} savedCover={song.cover} people={people} roles={roles} disabled={busy || reading}
+        onChange={setDetails} onCover={f => takeImage(f, cover => setDetails(d => ({ ...d, cover })))}
+        onCreateProfile={name => void onCreateProfile(name).then(id => {
+          if (id) setDetails(d => ({ ...d, credits: d.credits.map(c => (!c.person && nameKey(c.name) === nameKey(name) ? { ...c, person: id } : c)) }));
+        })} />
+      <div className="lt1__row lt1__row--start">
+        <Button busy={busy} disabled={reading || !!problem} onClick={() => void onSave(song, details).then(ok => { if (ok) onClose(); })}>Save</Button>
+        <Button variant="secondary" busy={reading} disabled={busy} onClick={() => void readFile()}>Fill in from the file</Button>
+        <Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
+        {problem && <span className="hint">{problem}</span>}
+      </div>
     </>
   );
 }

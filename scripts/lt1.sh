@@ -145,6 +145,7 @@ create table if not exists lt1_guard.people (id uuid primary key, email text uni
   username text, display_name text, bio text, avatar_url text, created_at timestamptz);
 create table if not exists lt1_guard.songs (id uuid primary key, post_id uuid, person_id uuid, title text, media_kind text,
   audio_url text, video_url text, cover_url text, caption text, duration_seconds integer, waveform_peaks jsonb, created_at timestamptz);
+alter table lt1_guard.songs add column if not exists credits jsonb not null default '[]';
 do $$
 begin
   if (select complete from lt1_guard.state) then
@@ -155,7 +156,9 @@ begin
     delete from lt1_guard.songs;
     insert into lt1_guard.songs
       select t.id, o.id, t.uploader_id, t.title, t.media_kind, t.audio_url, t.video_url, t.cover_art_url,
-             o.caption, t.duration_seconds, t.waveform_peaks, t.created_at
+             o.caption, t.duration_seconds, t.waveform_peaks, t.created_at,
+             (select coalesce(jsonb_agg(jsonb_build_object('user_id', c.user_id, 'custom_name', c.custom_name, 'role', c.role,
+                'status', c.status, 'created_at', c.created_at)), '[]') from public.track_collaborators c where c.track_id = t.id)
       from public.tracks t join public.posts o on o.track_id = t.id and o.kind = 'upload'
       join lt1_guard.people k on k.id = t.uploader_id
       where coalesce(t.audio_url, t.video_url) not like 'pending:%'
