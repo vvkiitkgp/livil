@@ -100,7 +100,12 @@ cmd_setup() {
   connect
   echo 'Connected to LT1.'
   need_marker
-  echo 'All set. Next:  npm run lt1:reset'
+  # A teammate joining an LT1 already in use must not be told to rebuild it.
+  if [ "$(q -c "select to_regclass('lt1_guard.applied') is not null")" = t ]; then
+    echo 'All set. LT1 is already in use, so do not reset it. Next:  npm run lt1:status'
+  else
+    echo 'All set. Next:  npm run lt1:reset'
+  fi
 }
 
 # Runs one migration and records it, in one transaction. Production's address and public
@@ -127,10 +132,16 @@ SQL
 
 cmd_reset() {
   connect; need_marker
-  local answer n=0 total f grants=on
+  local answer others n=0 total f grants=on
   echo "This rebuilds LT1 ($(q -c 'select count(*) from auth.users') accounts). People, photos and songs are kept. Chats, likes, comments and"
   echo 'everything else start fresh.'
   echo 'Production is not touched.'
+  if [ "$(q -c "select to_regclass('lt1_guard.applied') is not null")" = t ]; then
+    others="$(compare | sed -n 's/^extra //p')"
+    if [ -n "$others" ]; then
+      printf '\nLT1 also has these files, which are not in your copy of the code. They may be a teammate'\''s work,\nand this removes them and their data. Ask first:\n%s\n\n' "$others"
+    fi
+  fi
   printf 'Type  reset lt1  to go ahead: '; IFS= read -r answer
   [ "$answer" = 'reset lt1' ] || die 'nothing was changed.'
 
@@ -231,12 +242,20 @@ secret() {
   sed -n "s/^$1=//p" "$ENV_FILE"
 }
 
+# The password saved on this computer, if LT1 still accepts it. Somebody else may have set it.
+login_password() {
+  local pw; pw="$(sed -n "s/^$1=//p" "$ENV_FILE")"
+  if [ -n "$pw" ] && [ "$({ printf "\\set pw '%s'\n" "$pw"; cat <<SQL
+select encrypted_password = extensions.crypt(:'pw', encrypted_password) from auth.users where id = 'a1700000-0000-4000-8000-000000000$2';
+SQL
+  } | q -f -)" = t ]; then echo "$pw"; else echo '(not saved on this computer, ask a teammate)'; fi
+}
 show_logins() {
   cat <<EOF
 
 Sign in to the LT1 page, or to the app on LT1:
-  vvk.lt1@livil.com       $(secret LT1_TEST_PASSWORD)
-  susanth.lt1@livil.com   $(secret LT1_COLLAB_PASSWORD)
+  vvk.lt1@livil.com       $(login_password LT1_TEST_PASSWORD 099)
+  susanth.lt1@livil.com   $(login_password LT1_COLLAB_PASSWORD 098)
 Every artist uses the first password too, e.g. anirudh_test@lt1.test
 EOF
 }

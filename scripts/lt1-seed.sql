@@ -45,10 +45,10 @@ insert into auth.users (instance_id, id, aud, role, email, encrypted_password, e
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
   confirmation_token, recovery_token, email_change, email_change_token_new)
 select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
-  -- An account made by signing up in the app keeps its own password.
-  case when id = pg_temp.person(98) then extensions.crypt(:'collab_pw', extensions.gen_salt('bf'))
-       when id = pg_temp.person(99) or email like '%@lt1.test' or password_hash is null then extensions.crypt(:'pw', extensions.gen_salt('bf'))
-       else password_hash end,
+  -- Passwords survive a reset, whoever runs it. New accounts get the ones in .env.lt1.
+  case when password_hash is not null then password_hash
+       when id = pg_temp.person(98) then extensions.crypt(:'collab_pw', extensions.gen_salt('bf'))
+       else extensions.crypt(:'pw', extensions.gen_salt('bf')) end,
   now(), '{"provider":"email","providers":["email"]}'::jsonb,
   jsonb_build_object('username', username, 'display_name', display_name), created_at, now(), '', '', '', ''
 from lt1_guard.people;
