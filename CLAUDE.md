@@ -242,6 +242,8 @@ production.** Full rules: [`kb/standards/environments.md`](kb/standards/environm
   builds always use production. `lib/devTarget.ts` stays `'lt1'` in every commit.
 - **The Supabase connector reaches PRODUCTION only.** Never use it to "apply to LT1". Agents cannot reach
   LT1: put `npm run lt1:apply` in my ✅ Your turn list instead.
+- **LT1 is shared by the team.** Everything lands there as a migration file, never by hand in the dashboard.
+  Ask teammates before `lt1:reset`: it wipes their unmerged tables and data.
 - **Order for a backend change:** CI → I run `lt1:apply` and test → I apply it to production → merge in the
   same sitting → app release.
 - **Every plan, PR and hand-off states a verdict**, with the reason and where each side stands:
@@ -253,7 +255,7 @@ production.** Full rules: [`kb/standards/environments.md`](kb/standards/environm
 - After changing a migration LT1 already ran, it needs `npm run lt1:reset` (keeps people and songs, wipes
   chats, likes and comments). Prefer a new migration, so `lt1:apply` is enough.
 - Test people and songs: `/studio/lt1`. Its functions live in `scripts/lt1-page.sql`, never in a migration.
-- The repo is public: never commit an LT1 password. They live in `.env.lt1` on my Mac.
+- The repo is public: never commit an LT1 password. They live in `.env.lt1` on each person's computer.
 
 ---
 

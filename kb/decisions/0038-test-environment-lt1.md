@@ -58,9 +58,10 @@ Measured on 2026-12-24:
    Whatever `lt1` could not exercise is named, e.g. "deployed, delivery NOT tested".
 7. **A committed `.claude/settings.json` makes production writes through the Supabase connector ask every time.** Without
    it, an agent told to "apply this to lt1" holds one tool, and that tool points at production.
-8. **The contributor works from a fork, against a second free project in the same organisation**, built with the same
-   script, not against `lt1`. `lt1` is in daily use, and one person's reset would wipe the other's work. Their branch is
-   never pushed into this repository, where a workflow could read repository secrets.
+8. **`lt1` is shared by the whole team, on the owner's direction.** Contributors join its Supabase organisation as Developers.
+   That organisation holds no production project. They run the same script, and `reset` lists other people's files before it
+   wipes them. Contributors outside the owner's account still work from a fork: a branch pushed into this repository could
+   change a workflow and read the production secrets.
 9. **CI gains pgvector and Postgres 17 before the recommendation PR**, whose migration would otherwise fail the replay.
 10. **Step one is a trial on the hosted project**: replay, sign-up trigger, storage policies, API key format, reset. If it
     fails, this decision reopens.
@@ -117,7 +118,7 @@ shipped apps call them.
 |---|---|
 | Supabase branching | Follows the broken migration history, and sits in the production organisation |
 | Local Supabase stack | No pause, no cost and easy resets, but needs Docker, awkward phone networking, and cannot be shared with the contributor. The strongest fallback if the hosted trial fails |
-| One `lt1` shared with the contributor | The debate's choice, dropped once `lt1` became the daily default (decision 8) |
+| A separate test project per contributor | Protects each person from the others' resets, but nobody sees anyone else's work, which is what `lt1` is for (decision 8) |
 | Dev builds default to production | The debate's choice: 57% of merges are client only and want a real feed. The owner chose `lt1` for all development |
 | A hosted flag service | Another vendor, SDK and set of keys for a job one existing table can do |
 | GitHub workflow that applies to `lt1` on push and daily | Routine red runs teach people to ignore red. One command does the same when needed |
@@ -142,7 +143,7 @@ shipped apps call them.
 ## Dissent
 
 - **adversarial-critic:** `lt1` will not become a habit, and should belong to the contributor while their work is active.
-  Adopted in part: the contributor gets a separate project. The owner's daily default answers the habit objection, unless
+  Adopted in part: the contributor shares it. The owner's daily default answers the habit objection, unless
   the owner lives in `start:prod`.
 - **adversarial-critic:** deny production writes through the connector outright. Adopted as "ask every time", because the
   owner relies on agents for backend work. Denying is safer.
