@@ -24,9 +24,9 @@ describe('LT1 page', () => {
   it('always gives the uploader a row of their own, first', () => {
     const me = { id: 'me', name: 'Me', username: 'me_test' };
     const guest = { person: null, name: 'Guest', role: 'Vocals' };
-    expect(withUploader([guest], me)).toEqual([{ person: 'me', name: 'Me', role: '' }, guest]);
+    expect(withUploader([guest], me)).toEqual([{ person: 'me', name: 'Me', role: 'Lead Vocals' }, guest]);
     const mine = [{ person: 'me', name: 'Me', role: 'Drums' }, { person: 'me', name: 'Me', role: 'Mixing' }];
     expect(withUploader([guest, ...mine], me)).toEqual([mine[0], guest, mine[1]]);
-    expect(uniqueCredits([mine[0], mine[0], mine[1]])).toEqual(mine);
+    expect(uniqueCredits([{ ...mine[0], picked: true }, mine[0], mine[1]])).toEqual(mine);
   });
 });
