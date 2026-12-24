@@ -2,6 +2,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({}));
 
 import { AuthClient, createClient } from '@supabase/supabase-js';
 import { AUTH_STORAGE_KEY, readSavedSession } from '../authStorage';
+import { authStorageKeyFor, BACKENDS } from '../../../lib/env';
 
 const memoryStore = (seed: Record<string, string> = {}) => {
   const map = new Map(Object.entries(seed));
@@ -23,11 +24,15 @@ describe('readSavedSession', () => {
   });
 });
 
-it('AUTH_STORAGE_KEY is the key the library uses for this project (changing it signs everyone out)', () => {
-  const client = createClient('https://fqzrmqnlgjeuxzinbqvs.supabase.co', 'anon', {
+it.each(Object.values(BACKENDS))('the login key matches the library default on $name', ({ url }) => {
+  const client = createClient(url, 'anon', {
     auth: { storage: memoryStore(), autoRefreshToken: false, persistSession: false },
   });
-  expect((client.auth as unknown as { storageKey: string }).storageKey).toBe(AUTH_STORAGE_KEY);
+  expect((client.auth as unknown as { storageKey: string }).storageKey).toBe(authStorageKeyFor(url));
+});
+
+it("production's login key never changes (changing it signs everyone out)", () => {
+  expect(authStorageKeyFor(BACKENDS.prod.url)).toBe('sb-fqzrmqnlgjeuxzinbqvs-auth-token');
 });
 
 // The real auth client: `isFailedRefreshEvent` relies on a refused login arriving as SIGNED_OUT.

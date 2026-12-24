@@ -10,11 +10,14 @@
  * need to invalidate on sign-out, call `messageCache.clearAll()`.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BACKEND } from '../../lib/env';
 import type { ChatMessage } from './messages';
 import type { ConversationSummary } from './conversations';
 
 // ─── Key schema ───────────────────────────────────────────────────────────────
-const K_INBOX = '@livil:inbox_v1';
+// The inbox key names no account, so a dev phone switching backends would flash the other
+// one's chats. Production keeps the key shipped apps already use.
+const K_INBOX = BACKEND.name === 'prod' ? '@livil:inbox_v1' : `@livil:${BACKEND.name}:inbox_v1`;
 const K_MSGS = (id: string) => `@livil:msgs_v1_${id}`;
 
 // Max messages kept in cache per conversation (oldest are dropped)

@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
+import { authStorageKeyFor, BACKEND } from '../../lib/env';
 
 /** Where supabase keeps the login for this project: its default key, which a test pins. */
-export const AUTH_STORAGE_KEY = 'sb-fqzrmqnlgjeuxzinbqvs-auth-token';
+export const AUTH_STORAGE_KEY = authStorageKeyFor(BACKEND.url);
 
 /** The login saved on this phone, read directly: no network, no waiting on the auth client. */
 export async function readSavedSession(

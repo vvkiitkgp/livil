@@ -10,6 +10,7 @@ import {PlaybackProvider} from './src/contexts/PlaybackContext';
 import {ToastProvider} from './src/contexts/ToastContext';
 import {ProfileBadgesProvider} from './src/contexts/ProfileBadgesContext';
 import OfflineBanner from './src/components/OfflineBanner';
+import BackendBadge from './src/components/BackendBadge';
 import {navigationRef, flushPendingNavigation, setCurrentRoute} from './src/navigation/navigationRef';
 import {hideNativeSplash} from './src/native/splashScreen';
 import {ErrorBoundary} from './src/components/ErrorBoundary';
@@ -105,6 +106,7 @@ export default function App(): React.JSX.Element {
                   draws over it). */}
               <OfflineBanner />
             </ToastProvider>
+            {__DEV__ && <BackendBadge />}
           </NavigationContainer>
         </PlaybackProvider>
         </KeyboardProvider>
