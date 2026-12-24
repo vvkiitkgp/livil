@@ -37,8 +37,10 @@ span.lt1__cover { display: flex; align-items: center; justify-content: center; f
 .lt1__credit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .lt1__credit + .lt1__credit { padding-top: 12px; border-top: 1px solid var(--border); }
 .lt1__credit select[data-empty] { border-color: var(--warning); }
+.lt1__uploader { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.lt1__missing { margin: 4px 0 0; font-size: 12px; color: var(--warning); }
 .lt1__noprofile { grid-column: 1 / -1; display: flex; gap: 8px; }
 .lt1__noprofile .btn { flex: none; }
 .lt1__add { align-self: flex-start; }
 .lt1__send { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 0; background: var(--bg); border-top: 1px solid var(--border); }
-@media (max-width: 560px) { .lt1__credit { grid-template-columns: minmax(0, 1fr) auto; } .lt1__credit > select:first-child { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .lt1__credit { grid-template-columns: minmax(0, 1fr) auto; } .lt1__credit > :first-child { grid-column: 1 / -1; } }

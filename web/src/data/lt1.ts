@@ -140,6 +140,12 @@ export async function deletePerson(person: Lt1Person) {
 
 export type SongDetails = { title: string; credits: Lt1Credit[]; cover: File | null };
 
+/** The uploader first, always there, so their own role can be picked like everyone else's. */
+export const withUploader = (credits: Lt1Credit[], owner: Pick<Lt1Person, 'id' | 'name' | 'username'>): Lt1Credit[] => [
+  credits.find(c => c.person === owner.id) ?? { person: owner.id, name: owner.name || owner.username, role: '' },
+  ...credits.filter((c, i) => c.person !== owner.id || i !== credits.findIndex(x => x.person === owner.id)),
+];
+
 /** The same person in the same role twice is one credit. */
 export const uniqueCredits = (credits: Lt1Credit[]) => {
   const seen = new Set<string>();

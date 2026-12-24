@@ -13,7 +13,7 @@ import { ModalLayer } from '../components/ModalLayer';
 import { PasswordField, TextArea, TextField } from '../components/TextField';
 import {
   addSong, deletePerson, deleteSong, explain, IMAGE_ACCEPT, imageProblem, isVideo, listPeople, listRoles, lt1,
-  savePerson, setPhoto, SONG_ACCEPT, songProblem, titleFromFile, updateSong,
+  savePerson, setPhoto, SONG_ACCEPT, songProblem, titleFromFile, updateSong, withUploader,
   type Lt1Credit, type Lt1Person, type Lt1Song, type SongDetails,
 } from '../data/lt1';
 import { nameKey, readSongTags } from '../upload/songTags';
@@ -34,13 +34,13 @@ type Open =
 const count = (n: number) => (n === 1 ? '1 song' : `${n} songs`);
 const byName = (people: Lt1Person[], name: string) => people.find(p => nameKey(p.name ?? '') === nameKey(name));
 
-/** The file's artists as collaborators, tied to the profiles that already exist. */
+/** The uploader, then the file's other artists, tied to the profiles that already exist. */
 function creditsFor(artists: string[], owner: Lt1Person, people: Lt1Person[]): Lt1Credit[] {
   const credits = artists.map(name => {
     const p = byName([owner, ...people], name);
     return { person: p?.id ?? null, name: p?.name || name, role: '' };
   });
-  return credits.length ? credits : [{ person: owner.id, name: owner.name || owner.username, role: '' }];
+  return withUploader(credits, owner);
 }
 
 export function Lt1() {
@@ -364,7 +364,7 @@ function Person({ person, people, roles, busy, drafts, onBack, onOpen, onSongs, 
           </div>
           {d.error && <p className="lt1__error" role="alert">{d.error}</p>}
           {(d.state === 'ready' || d.state === 'sending') && (
-            <SongForm label={d.file.name} details={d} savedCover={null} people={people} roles={roles} disabled={busy || d.state === 'sending'}
+            <SongForm uploader={person} label={d.file.name} details={d} savedCover={null} people={people} roles={roles} disabled={busy || d.state === 'sending'}
               onChange={({ title, credits }) => onDraft(d.key, { title, credits })}
               onCover={f => takeImage(f, cover => onDraft(d.key, { cover }))}
               onRole={onRole} onCreateProfile={name => void onCreateProfile(name)} />
@@ -395,6 +395,7 @@ function Person({ person, people, roles, busy, drafts, onBack, onOpen, onSongs, 
                 <div className="lt1__grow">
                   <strong>{s.title}</strong>
                   <p className="hint">{s.credits.length ? s.credits.map(c => `${c.name} (${c.role})`).join(', ') : 'No collaborators yet'}</p>
+                  {!s.credits.some(c => c.person === person.id) && <p className="lt1__missing">Uploader has no role yet. Press Edit to pick one.</p>}
                 </div>
                 <Button size="sm" variant="ghost" aria-label={`Edit ${s.title}`} onClick={() => setEditing(s.id)}>Edit</Button>
                 <Button size="sm" variant="ghost" aria-label={`Delete ${s.title}`} onClick={() => onOpen({ kind: 'delete-song', song: s })}>Delete</Button>
@@ -413,7 +414,7 @@ function SongEditor({ person, song, people, roles, busy, onClose, onSave, onCrea
   onSave: (song: Lt1Song, details: SongDetails) => Promise<boolean>; onCreateProfile: (name: string) => Promise<string | null>;
   onNote: (text: string) => void; takeImage: (file: File, apply: (f: File) => void) => void;
 }) {
-  const [details, setDetails] = useState<SongDetails>({ title: song.title, credits: song.credits, cover: null });
+  const [details, setDetails] = useState<SongDetails>({ title: song.title, credits: withUploader(song.credits, person), cover: null });
   const [reading, setReading] = useState(false);
   const problem = detailsProblem(details);
   /** For songs added before this page read files, or saved without their details. */
@@ -438,7 +439,7 @@ function SongEditor({ person, song, people, roles, busy, onClose, onSave, onCrea
   };
   return (
     <>
-      <SongForm label={song.title} details={details} savedCover={song.cover} people={people} roles={roles} disabled={busy || reading}
+      <SongForm uploader={person} label={song.title} details={details} savedCover={song.cover} people={people} roles={roles} disabled={busy || reading}
         onChange={setDetails} onCover={f => takeImage(f, cover => setDetails(d => ({ ...d, cover })))}
         onCreateProfile={name => void onCreateProfile(name).then(id => {
           if (id) setDetails(d => ({ ...d, credits: d.credits.map(c => (!c.person && nameKey(c.name) === nameKey(name) ? { ...c, person: id } : c)) }));
