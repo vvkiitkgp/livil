@@ -73,6 +73,9 @@ alter table public.terms_acceptances enable trigger user;
 insert into public.tracks (id, uploader_id, title, media_kind, audio_url, video_url, cover_art_url, duration_seconds, waveform_peaks, created_at)
 select id, person_id, title, media_kind, audio_url, video_url, cover_url, duration_seconds, waveform_peaks, created_at
 from lt1_guard.songs;
+insert into public.track_collaborators (track_id, user_id, custom_name, role, status, created_at)
+select s.id, p.id, c ->> 'custom_name', c ->> 'role', c ->> 'status', (c ->> 'created_at')::timestamptz
+from lt1_guard.songs s cross join jsonb_array_elements(s.credits) c left join public.profiles p on p.id = (c ->> 'user_id')::uuid;
 insert into public.posts (id, author_id, kind, track_id, caption, created_at)
 select post_id, person_id, 'upload', id, caption, created_at from lt1_guard.songs;
 

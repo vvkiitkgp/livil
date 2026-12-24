@@ -9,6 +9,8 @@
  * The lt1_* functions exist only on LT1 (scripts/lt1-page.sql), never as a migration.
  */
 import { createClient } from '@supabase/supabase-js';
+import { isPresetRole } from '@shared/constants/roles';
+import { nameKey } from '../upload/songTags';
 
 const URL = 'https://dvgbjwhdwlpfltazawkb.supabase.co';
 const KEY = 'sb_publishable_KFC0WNPSnCrKrrGT4eycyg_Ic9_i1El';
@@ -17,7 +19,9 @@ export const lt1 = createClient(URL, KEY, {
   auth: { storageKey: 'livil-lt1-login', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 });
 
-export type Lt1Song = { id: string; title: string; url: string; cover: string | null };
+/** `person` is a profile on LT1. Null means a name only. */
+export type Lt1Credit = { person: string | null; name: string; role: string };
+export type Lt1Song = { id: string; title: string; url: string; cover: string | null; credits: Lt1Credit[] };
 export type Lt1Person = {
   id: string;
   name: string | null;
@@ -71,11 +75,15 @@ export function explain(e: unknown): string {
 
 async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await lt1.rpc(fn, args);
+  // The page was updated, but LT1's own half of it was not.
+  if (error?.code === 'PGRST202') throw new Error('LT1 is behind this page. Run: npm run lt1:apply');
   if (error) throw new Error(error.message);
   return data as T;
 }
 
 export const listPeople = () => call<Lt1Person[]>('lt1_list');
+/** Custom roles used before, by anyone on LT1. */
+export const listRoles = () => call<string[]>('lt1_roles');
 
 type Bucket = 'tracks-media' | 'avatars';
 
@@ -130,29 +138,58 @@ export async function deletePerson(person: Lt1Person) {
   await removeFiles([person.photo, ...person.songs.flatMap(s => [s.url, s.cover])]);
 }
 
-const saveSong = (person: Lt1Person, song: Lt1Song) =>
-  call('lt1_save_song', { p_id: song.id, p_person: person.id, p_title: song.title, p_url: song.url, p_cover: song.cover });
+export type SongDetails = { title: string; credits: Lt1Credit[]; cover: File | null };
 
-export async function addSong(person: Lt1Person, file: File, onProgress: (part: number) => void) {
+/** The same person in the same role twice is one credit. */
+export const uniqueCredits = (credits: Lt1Credit[]) => {
+  const seen = new Set<string>();
+  return credits
+    .map(c => ({ person: c.person, name: c.name.trim(), role: c.role.trim() }))
+    .filter(c => {
+      const key = `${c.person ?? nameKey(c.name)}|${c.role.toLowerCase()}`;
+      return seen.has(key) ? false : seen.add(key);
+    });
+};
+
+const saveSong = (person: Lt1Person, id: string, url: string, details: SongDetails, cover: string | null, seconds: number | null) => {
+  const credits = uniqueCredits(details.credits);
+  return call('lt1_save_song', {
+    p_id: id, p_person: person.id, p_title: details.title, p_url: url, p_cover: cover, p_seconds: seconds, p_credits: credits,
+    p_new_roles: credits.map(c => c.role).filter(r => !isPresetRole(r)),
+  });
+};
+
+const uploadCover = (person: Lt1Person, songId: string, file: File) => {
+  const ext = extension(file.name);
+  return upload('tracks-media', `${person.id}/${songId}/cover-${crypto.randomUUID().slice(0, 8)}.${ext}`, file, IMAGE_TYPES[ext]);
+};
+
+export async function addSong(person: Lt1Person, file: File, details: SongDetails, seconds: number | null, onProgress: (part: number) => void) {
   const id = crypto.randomUUID();
   const ext = extension(file.name);
-  const url = await upload('tracks-media', `${person.id}/${id}/media.${ext}`, file, SONG_TYPES[ext], onProgress);
+  const sent: string[] = [];
   try {
-    await saveSong(person, { id, title: titleFromFile(file.name), url, cover: null });
+    const url = await upload('tracks-media', `${person.id}/${id}/media.${ext}`, file, SONG_TYPES[ext], onProgress);
+    sent.push(url);
+    const cover = details.cover && await uploadCover(person, id, details.cover);
+    if (cover) sent.push(cover);
+    await saveSong(person, id, url, details, cover, seconds);
   } catch (e) {
-    await removeFiles([url]);
+    await removeFiles(sent);
     throw e;
   }
 }
 
-export const renameSong = (person: Lt1Person, song: Lt1Song, title: string) => saveSong(person, { ...song, title });
-
-export async function setCover(person: Lt1Person, song: Lt1Song, file: File) {
-  const ext = extension(file.name);
-  const path = `${person.id}/${song.id}/cover-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-  const url = await upload('tracks-media', path, file, IMAGE_TYPES[ext]);
-  await saveSong(person, { ...song, cover: url });
-  await removeFiles([song.cover]);
+/** Without a new cover, the song keeps the one it has. */
+export async function updateSong(person: Lt1Person, song: Lt1Song, details: SongDetails) {
+  const cover = details.cover && await uploadCover(person, song.id, details.cover);
+  try {
+    await saveSong(person, song.id, song.url, details, cover ?? song.cover, null);
+  } catch (e) {
+    await removeFiles([cover]);
+    throw e;
+  }
+  if (cover) await removeFiles([song.cover]);
 }
 
 export async function deleteSong(song: Lt1Song) {
