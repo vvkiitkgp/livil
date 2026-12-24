@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalLayer } from '../components/ModalLayer';
 import { PasswordField, TextArea, TextField } from '../components/TextField';
 import {
-  addSong, deletePerson, deleteSong, explain, IMAGE_ACCEPT, imageProblem, isVideo, listPeople, listRoles, lt1,
+  addSong, DEFAULT_ROLE, deletePerson, deleteSong, explain, IMAGE_ACCEPT, imageProblem, isVideo, listPeople, listRoles, lt1,
   savePerson, setPhoto, SONG_ACCEPT, songProblem, titleFromFile, updateSong, withUploader,
   type Lt1Credit, type Lt1Person, type Lt1Song, type SongDetails,
 } from '../data/lt1';
@@ -38,7 +38,7 @@ const byName = (people: Lt1Person[], name: string) => people.find(p => nameKey(p
 function creditsFor(artists: string[], owner: Lt1Person, people: Lt1Person[]): Lt1Credit[] {
   const credits = artists.map(name => {
     const p = byName([owner, ...people], name);
-    return { person: p?.id ?? null, name: p?.name || name, role: '' };
+    return { person: p?.id ?? null, name: p?.name || name, role: DEFAULT_ROLE };
   });
   return withUploader(credits, owner);
 }
@@ -159,12 +159,12 @@ export function Lt1() {
     return id;
   };
 
-  /** Gives the same artist's role to their other waiting songs, where none is picked yet. */
+  /** Gives the same artist's role to their other waiting songs, unless one was picked there. */
   const spreadRole = (personId: string, from: Lt1Credit) => {
     const same = (c: Lt1Credit) => (from.person ? c.person === from.person : !c.person && nameKey(c.name) === nameKey(from.name));
     setDrafts(all => ({
       ...all,
-      [personId]: (all[personId] ?? []).map(d => (d.state === 'sending' || d.credits.some(c => same(c) && c.role) ? d
+      [personId]: (all[personId] ?? []).map(d => (d.state === 'sending' || d.credits.some(c => same(c) && c.picked) ? d
         : { ...d, credits: d.credits.map(c => (same(c) ? { ...c, role: from.role } : c)) })),
     }));
   };

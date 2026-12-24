@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
-import { AI_ROLES, ROLES } from '@shared/constants/roles';
-import { IMAGE_ACCEPT, type Lt1Credit, type Lt1Person, type SongDetails } from '../data/lt1';
+import { AI_ROLES } from '@shared/constants/roles';
+import { DEFAULT_ROLE, IMAGE_ACCEPT, LT1_ROLES, type Lt1Credit, type Lt1Person, type SongDetails } from '../data/lt1';
 import { FileButton } from './Lt1FileButton';
 
 /** Why the song cannot be saved yet, or null. */
@@ -60,7 +60,7 @@ export function SongForm({ uploader, label, details, savedCover, people, roles, 
           onRemove={() => setCredits(details.credits.filter((_, j) => j !== i))} />
       ))}
       <Button type="button" size="sm" variant="secondary" className="lt1__add"
-        onClick={() => setCredits([...details.credits, { person: null, name: '', role: '' }])}>Add collaborator</Button>
+        onClick={() => setCredits([...details.credits, { person: null, name: '', role: DEFAULT_ROLE }])}>Add collaborator</Button>
     </fieldset>
   );
 }
@@ -69,10 +69,10 @@ function CreditRow({ fixed, credit, people, roles, onChange, onRole, onRemove, o
   fixed: boolean; credit: Lt1Credit; people: Lt1Person[]; roles: string[]; onChange: (c: Lt1Credit) => void;
   onRole?: (c: Lt1Credit) => void; onRemove: () => void; onCreateProfile: (name: string) => void;
 }) {
-  const known = [...ROLES, ...AI_ROLES, ...roles];
+  const known = [...LT1_ROLES, ...AI_ROLES, ...roles];
   const [typing, setTyping] = useState(false);
   const who = credit.name.trim() || 'collaborator';
-  const pickRole = (role: string) => { onChange({ ...credit, role }); if (role) onRole?.({ ...credit, role }); };
+  const pickRole = (role: string) => { onChange({ ...credit, role, picked: true }); if (role) onRole?.({ ...credit, role }); };
   return (
     <div className="lt1__credit">
       {fixed ? <span className="lt1__uploader"><strong>{who}</strong><span className="hint">Uploader</span></span> : (
@@ -87,7 +87,7 @@ function CreditRow({ fixed, credit, people, roles, onChange, onRole, onRemove, o
       )}
       {typing ? (
         <input className="field__input" aria-label={`Custom role for ${who}`} placeholder="Type the role" maxLength={40} autoFocus value={credit.role}
-          onChange={e => onChange({ ...credit, role: e.target.value })}
+          onChange={e => onChange({ ...credit, role: e.target.value, picked: true })}
           onBlur={() => { if (credit.role.trim()) pickRole(credit.role.trim()); else setTyping(false); }} />
       ) : (
         <select className="field__input" aria-label={`Role for ${who}`} value={credit.role} data-empty={!credit.role || undefined}
@@ -96,7 +96,7 @@ function CreditRow({ fixed, credit, people, roles, onChange, onRole, onRemove, o
           <option value="+">Type a new role…</option>
           {credit.role && !known.includes(credit.role) && <option>{credit.role}</option>}
           {roles.length > 0 && <optgroup label="Your roles">{roles.map(r => <option key={r}>{r}</option>)}</optgroup>}
-          <optgroup label="Roles">{ROLES.map(r => <option key={r}>{r}</option>)}</optgroup>
+          <optgroup label="Roles">{LT1_ROLES.map(r => <option key={r}>{r}</option>)}</optgroup>
           <optgroup label="Made with AI">{AI_ROLES.map(r => <option key={r}>{r}</option>)}</optgroup>
         </select>
       )}

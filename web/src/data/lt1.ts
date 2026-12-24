@@ -9,7 +9,7 @@
  * The lt1_* functions exist only on LT1 (scripts/lt1-page.sql), never as a migration.
  */
 import { createClient } from '@supabase/supabase-js';
-import { isPresetRole } from '@shared/constants/roles';
+import { isPresetRole, ROLES } from '@shared/constants/roles';
 import { nameKey } from '../upload/songTags';
 
 const URL = 'https://dvgbjwhdwlpfltazawkb.supabase.co';
@@ -20,7 +20,17 @@ export const lt1 = createClient(URL, KEY, {
 });
 
 /** `person` is a profile on LT1. Null means a name only. */
-export type Lt1Credit = { person: string | null; name: string; role: string };
+export type Lt1Credit = {
+  person: string | null;
+  name: string;
+  role: string;
+  /** The role was chosen by hand, so nothing may change it. Never saved. */
+  picked?: boolean;
+};
+
+export const DEFAULT_ROLE = 'Lead Vocals';
+/** The app's list plus two for film music, which only this page has. */
+export const LT1_ROLES = ['Music Director', 'Composer', ...ROLES];
 export type Lt1Song = { id: string; title: string; url: string; cover: string | null; credits: Lt1Credit[] };
 export type Lt1Person = {
   id: string;
@@ -83,7 +93,7 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
 
 export const listPeople = () => call<Lt1Person[]>('lt1_list');
 /** Custom roles used before, by anyone on LT1. */
-export const listRoles = () => call<string[]>('lt1_roles');
+export const listRoles = async () => (await call<string[]>('lt1_roles')).filter(r => !LT1_ROLES.includes(r));
 
 type Bucket = 'tracks-media' | 'avatars';
 
@@ -142,7 +152,7 @@ export type SongDetails = { title: string; credits: Lt1Credit[]; cover: File | n
 
 /** The uploader first, always there, so their own role can be picked like everyone else's. */
 export const withUploader = (credits: Lt1Credit[], owner: Pick<Lt1Person, 'id' | 'name' | 'username'>): Lt1Credit[] => [
-  credits.find(c => c.person === owner.id) ?? { person: owner.id, name: owner.name || owner.username, role: '' },
+  credits.find(c => c.person === owner.id) ?? { person: owner.id, name: owner.name || owner.username, role: DEFAULT_ROLE },
   ...credits.filter((c, i) => c.person !== owner.id || i !== credits.findIndex(x => x.person === owner.id)),
 ];
 
@@ -161,7 +171,7 @@ const saveSong = (person: Lt1Person, id: string, url: string, details: SongDetai
   const credits = uniqueCredits(details.credits);
   return call('lt1_save_song', {
     p_id: id, p_person: person.id, p_title: details.title, p_url: url, p_cover: cover, p_seconds: seconds, p_credits: credits,
-    p_new_roles: credits.map(c => c.role).filter(r => !isPresetRole(r)),
+    p_new_roles: credits.map(c => c.role).filter(r => !isPresetRole(r) && !LT1_ROLES.includes(r)),
   });
 };
 
