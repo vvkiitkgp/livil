@@ -250,8 +250,8 @@ production.** Full rules: [`kb/standards/environments.md`](kb/standards/environm
   `Env: BOTH | PROD ONLY | LT1 ONLY | NONE`. In chat, say it in plain words ("this changes both the test
   copy and the real one"), and name anything LT1 could not test (push, email, Google/Apple sign-in, edge
   functions, older app versions).
-- **New user-visible features ship behind a flag, off in production until the app release is live.** The
-  flag system is not built yet: until it is, tell me when a feature would be visible at once.
+- **New user-visible features ship behind a flag, off in production until the app release is live.** How:
+  `useFeature('key')` plus a row in `app_switches`; steps in `environments.md`. Tell me when to switch it on.
 - After changing a migration LT1 already ran, it needs `npm run lt1:reset` (keeps people and songs, wipes
   chats, likes and comments). Prefer a new migration, so `lt1:apply` is enough.
 - Test people and songs: `/studio/lt1`. Its functions live in `scripts/lt1-page.sql`, never in a migration.

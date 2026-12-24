@@ -2403,6 +2403,11 @@ export type Database = {
         Returns: string
       }
       delete_my_account: { Args: never; Returns: undefined }
+      feature_flags: {
+        Args: { p_build?: number; p_platform?: string }
+        Returns: string[]
+      }
+      feature_on: { Args: { p_key: string }; Returns: boolean }
       fetch_home_feed: {
         Args: {
           p_cursor_bucket?: number

@@ -933,6 +933,15 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -f supabase/tests/rls/spotify-copied-links-switch.test.sql
 
+      # ADR-0038 — feature flags: off by default, testers only means testers only, an old
+      # build never hears of one, and no client can switch one on.
+      - name: Feature flag tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f supabase/tests/rls/feature-flags.test.sql
+
       # Removing one reported repost (Spotify or Livil): only an operator, never an upload in
       # place of a takedown, nothing but that post, and the ledger keeps the report summary.
       - name: Ops repost removal tests

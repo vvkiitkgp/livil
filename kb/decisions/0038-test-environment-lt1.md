@@ -14,7 +14,7 @@ related_adrs: [ADR-0004, ADR-0015]
 
 | | |
 |---|---|
-| **Status** | **Proposed**, awaiting human ratification. The hosted trial passed on 2026-12-24 (all 182 migrations). The script, the dev switch, the LT1 page, the agent rules and the connector prompt exist; flags do not |
+| **Status** | **Proposed**, awaiting human ratification. The hosted trial passed on 2026-12-24 (all 182 migrations). The script, the dev switch, the LT1 page, the agent rules, the connector prompt and the flags exist |
 | **Date** | 2026-12-24 |
 | **Domain** | platform |
 | **Decided by** | Board debate: principal-data, principal-security, principal-platform, principal-client, plus the adversarial-critic. Not routed: realtime (push and jam matter only as configuration here), playback (untouched). The chief-architect ran triage but could not dispatch agents, so the main session ran the rounds and wrote this synthesis. **Decisions 3, 5, 8 and 11 were changed or added after the debate**, on the owner's direction that everything is developed in `lt1` and every feature ships behind a flag; the Board has not reviewed them |
@@ -78,7 +78,7 @@ Measured on 2026-12-24:
 Extends `app_switches` (ADR-0027), which already holds two live switches. Its existing functions stay unchanged, because
 shipped apps call them.
 
-- Each flag gains an **audience** (`off`, `testers`, `everyone`) and a **minimum app build** per platform. One new function
+- Each flag gains an **audience** (`off`, `testers`, `everyone`; stored as `enabled` plus `testers_only`) and a **minimum app build** per platform. One new function
   returns the flags that are on for the caller, so a new flag needs a row and not a new function.
 - One flag covers the app, the web and the backend. **Hiding a button is not enforcement**: any new write path checks the
   flag on the server too, as `posts_spotify_switch_guard` does.

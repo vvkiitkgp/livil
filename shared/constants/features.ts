@@ -1,0 +1,11 @@
+/**
+ * Every feature that ships behind a flag (kb/standards/environments.md, "Feature flags").
+ *
+ * Add the key here AND in the feature's migration, switched off:
+ *   insert into public.app_switches (key) values ('my_feature') on conflict (key) do nothing;
+ * A test fails if one of the two is missing. Two weeks after a feature is on for everyone,
+ * remove its key here and its checks, but leave the row: installed apps still ask.
+ */
+export const FEATURES = [] as const satisfies readonly string[];
+
+export type Feature = (typeof FEATURES)[number];

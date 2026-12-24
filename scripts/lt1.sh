@@ -199,6 +199,7 @@ begin
 end $$;
 delete from auth.users;
 drop table if exists lt1_guard.applied;
+drop table if exists lt1_guard.flags;
 create table lt1_guard.applied (file text primary key, sha256 text not null, at timestamptz not null default now());
 
 create schema public;
@@ -229,6 +230,7 @@ SQL
   done
   printf '\r\033[KRan %s migration files.\n' "$total"
   quiet_jobs
+  new_flags_on
   add_people
   add_page
   cmd_checks
@@ -242,6 +244,19 @@ secret() {
   sed -n "s/^$1=//p" "$ENV_FILE"
 }
 
+# New feature flags start on here and off in production. Once each, so one switched off by hand
+# stays off. The two Spotify switches keep the value their migrations gave them.
+new_flags_on() {
+  local on; on="$(q <<'SQL'
+set client_min_messages = warning;
+create table if not exists lt1_guard.flags (key text primary key);
+with fresh as (insert into lt1_guard.flags select key from public.app_switches
+    where key not in ('spotify_reposts', 'spotify_copied_links') on conflict do nothing returning key)
+update public.app_switches s set enabled = true, testers_only = false from fresh f where f.key = s.key returning s.key;
+SQL
+  )"
+  [ -z "$on" ] || printf 'ok    feature flags switched on: %s\n' "$(echo "$on" | tr '\n' ' ')"
+}
 # The password saved on this computer, if LT1 still accepts it. Somebody else may have set it.
 login_password() {
   local pw; pw="$(sed -n "s/^$1=//p" "$ENV_FILE")"
@@ -321,6 +336,7 @@ cmd_apply() {
     run_file "$MIGRATIONS/$f"
   done
   quiet_jobs
+  new_flags_on
   add_page
   cmd_checks
   show_logins
