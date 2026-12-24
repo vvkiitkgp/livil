@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-client
 consumers: [ALL]
-last_verified: 2026-11-10
+last_verified: 2026-12-24
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-611 TypeScript file(s) under `src/`, 121,551 lines.
+612 TypeScript file(s) under `src/`, 121,612 lines.
 
 ## Size hotspots
 
@@ -197,7 +197,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Components
 
-190 file(s), 36,890 lines.
+191 file(s), 36,925 lines.
 
 | File | Lines |
 |---|---:|
@@ -383,6 +383,7 @@ case the call fails silently wherever its result is discarded.
 | `src/components/__tests__/SpotifyLogo.test.ts` | 39 |
 | `src/components/GlassBackdrop.tsx` | 38 |
 | `src/components/LivilBotAvatar.tsx` | 36 |
+| `src/components/BackendBadge.tsx` | 35 |
 | `src/components/__tests__/RoundTickButton.test.tsx` | 33 |
 | `src/components/ChatTimeSeparator.tsx` | 31 |
 | `src/components/spotifyLogoArtwork.ts` | 31 |
@@ -394,7 +395,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Services
 
-128 file(s), 24,306 lines.
+128 file(s), 24,315 lines.
 
 | File | Lines |
 |---|---:|
@@ -458,9 +459,9 @@ case the call fails silently wherever its result is discarded.
 | `src/services/appleAuth.ts` | 131 |
 | `src/services/__tests__/sweepAbandonedUploads.test.ts` | 127 |
 | `src/services/__tests__/feedImpressions.test.ts` | 119 |
+| `src/services/messageCache.ts` | 119 |
 | `src/services/__tests__/originalLikes.test.ts` | 117 |
 | `src/services/__tests__/recentlyPlayed.test.ts` | 116 |
-| `src/services/messageCache.ts` | 116 |
 | `src/services/__tests__/commentNotifyCalls.test.ts` | 115 |
 | `src/services/follows.ts` | 114 |
 | `src/services/__tests__/profileBadges.test.ts` | 110 |
@@ -492,8 +493,8 @@ case the call fails silently wherever its result is discarded.
 | `src/services/__tests__/findMyActiveJam.test.ts` | 78 |
 | `src/services/studioFiles.ts` | 78 |
 | `src/services/terms.ts` | 78 |
+| `src/services/__tests__/authStorage.test.ts` | 77 |
 | `src/services/__tests__/likedPosts.test.ts` | 74 |
-| `src/services/__tests__/authStorage.test.ts` | 72 |
 | `src/services/searchAnalytics.ts` | 72 |
 | `src/services/profileBadges.ts` | 70 |
 | `src/services/__tests__/createTrackStreamingGrant.test.ts` | 67 |
@@ -521,7 +522,7 @@ case the call fails silently wherever its result is discarded.
 | `src/services/__tests__/blurSnapshot.test.ts` | 27 |
 | `src/services/livilLinks.ts` | 27 |
 | `src/services/__tests__/activityMilestone.test.ts` | 25 |
-| `src/services/authStorage.ts` | 24 |
+| `src/services/authStorage.ts` | 25 |
 | `src/services/__tests__/isUploadedAvatar.test.ts` | 16 |
 | `src/services/__tests__/postEvents.test.ts` | 16 |
 | `src/services/postEvents.ts` | 16 |
@@ -601,7 +602,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Utilities
 
-131 file(s), 13,967 lines.
+131 file(s), 13,984 lines.
 
 | File | Lines |
 |---|---:|
@@ -700,6 +701,7 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/messageMenuLayout.ts` | 49 |
 | `src/utils/mutualsText.ts` | 48 |
 | `src/utils/__tests__/shareLinkGate.test.ts` | 47 |
+| `src/utils/__tests__/commentTime.test.ts` | 46 |
 | `src/utils/serverClock.ts` | 45 |
 | `src/utils/chatGif.ts` | 44 |
 | `src/utils/shareLinkGate.ts` | 44 |
@@ -712,19 +714,18 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/__tests__/retryOnce.test.ts` | 35 |
 | `src/utils/realtimeEpoch.ts` | 34 |
 | `src/utils/__tests__/avoidRepeatTop.test.ts` | 31 |
-| `src/utils/__tests__/commentTime.test.ts` | 31 |
 | `src/utils/__tests__/zoomMath.test.ts` | 31 |
 | `src/utils/__tests__/audioDevices.test.ts` | 30 |
 | `src/utils/returningListener.ts` | 30 |
 | `src/utils/__tests__/likeCount.test.ts` | 29 |
 | `src/utils/__tests__/returningListener.test.ts` | 29 |
 | `src/utils/__tests__/seenWhileAway.test.ts` | 29 |
+| `src/utils/commentTime.ts` | 28 |
 | `src/utils/playbackErrors.ts` | 28 |
 | `src/utils/__tests__/passwordPolicy.test.ts` | 27 |
 | `src/utils/__tests__/swipeBack.test.ts` | 27 |
 | `src/utils/audioClean/index.ts` | 27 |
 | `src/utils/chatCopy.ts` | 26 |
-| `src/utils/commentTime.ts` | 26 |
 | `src/utils/__tests__/chatGif.test.ts` | 25 |
 | `src/utils/__tests__/likedBy.test.ts` | 25 |
 | `src/utils/__tests__/playbackErrors.test.ts` | 23 |
