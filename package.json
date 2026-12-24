@@ -18,6 +18,10 @@
     "postinstall": "patch-package",
     "version:bump": "node scripts/bump-version.mjs",
     "version:sync": "node scripts/bump-version.mjs --sync",
+    "lt1:setup": "bash scripts/lt1.sh setup",
+    "lt1:reset": "bash scripts/lt1.sh reset",
+    "lt1:apply": "bash scripts/lt1.sh apply",
+    "lt1:status": "bash scripts/lt1.sh status",
     "build:android": "cd android && ./gradlew bundleRelease && cd .."
   },
   "dependencies": {

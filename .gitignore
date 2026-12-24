@@ -105,3 +105,6 @@ kb/private/
 
 # Supabase CLI local state (project link, not config)
 supabase/.temp/
+
+# LT1 test database password (scripts/lt1.sh)
+.env.lt1

@@ -14,7 +14,7 @@ related_adrs: [ADR-0004, ADR-0015]
 
 | | |
 |---|---|
-| **Status** | **Proposed**, awaiting human ratification. Nothing is built |
+| **Status** | **Proposed**, awaiting human ratification. The script exists and passes against a local stand-in; the hosted trial has not run |
 | **Date** | 2026-12-24 |
 | **Domain** | platform |
 | **Decided by** | Board debate: principal-data, principal-security, principal-platform, principal-client, plus the adversarial-critic. Not routed: realtime (push and jam matter only as configuration here), playback (untouched). The chief-architect ran triage but could not dispatch agents, so the main session ran the rounds and wrote this synthesis. **Decisions 3, 5, 8 and 11 were changed or added after the debate**, on the owner's direction that everything is developed in `lt1` and every feature ships behind a flag; the Board has not reviewed them |
@@ -58,9 +58,9 @@ Measured on 2026-12-24:
    Whatever `lt1` could not exercise is named, e.g. "deployed, delivery NOT tested".
 7. **A committed `.claude/settings.json` makes production writes through the Supabase connector ask every time.** Without
    it, an agent told to "apply this to lt1" holds one tool, and that tool points at production.
-8. **The contributor works from a fork, against their own free project** built with the same script, not against `lt1`.
-   `lt1` is now in daily use, and one person's reset would wipe the other's work. Their branch is never pushed into this
-   repository, where a workflow could read repository secrets.
+8. **The contributor works from a fork, against a second free project in the same organisation**, built with the same
+   script, not against `lt1`. `lt1` is in daily use, and one person's reset would wipe the other's work. Their branch is
+   never pushed into this repository, where a workflow could read repository secrets.
 9. **CI gains pgvector and Postgres 17 before the recommendation PR**, whose migration would otherwise fail the replay.
 10. **Step one is a trial on the hosted project**: replay, sign-up trigger, storage policies, API key format, reset. If it
     fails, this decision reopens.
