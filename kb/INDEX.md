@@ -71,6 +71,7 @@ Status: ✅ available · ⏳ planned (wave) · ✍️ awaiting human author · �
 | Conventions, required components, enforced rules | [standards/coding.md](standards/coding.md) ✅ |
 | Colors, tokens, spacing, iconography | [standards/design-system.md](standards/design-system.md) ✅ |
 | Query patterns, RPC conventions, error taxonomy | [standards/data-access.md](standards/data-access.md) ✅ |
+| LT1 and production: which change goes where, in what order | [standards/environments.md](standards/environments.md) ✅ |
 | What to test and why | [standards/testing.md](standards/testing.md) ✅ |
 | How work is tracked (Jira `LIV`), ticket types, agent limits | [standards/work-tracking.md](standards/work-tracking.md) ✅ |
 | Latency, memory, frame, bundle budgets | [standards/performance-budgets.md](standards/performance-budgets.md) ✅ |

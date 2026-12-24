@@ -65,4 +65,5 @@ tests first — which is itself a ticket."*
 > **Expected outcome:** implement · propose · partial — *and which paths force it*
 > **Suggested owner:** …
 > **Required reviewer:** … *(security-reviewer is mandatory for `supabase/`, auth, patches)*
+> **Env:** BOTH / PROD ONLY / LT1 ONLY / NONE *(see `kb/standards/environments.md`)*
 > **Links:** ADR / proposal / incident, or "none — should there be?"

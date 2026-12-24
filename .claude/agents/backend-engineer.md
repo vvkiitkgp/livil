@@ -96,6 +96,10 @@ join" are different claims. The second is the one that matters.
 **Every new table gets policies in the same migration.** Every new `SECURITY DEFINER`
 function checks authorization in its own body.
 
+**LT1 first, then production.** Read `kb/standards/environments.md`. The Supabase connector reaches
+production only, so never use it to test. The owner runs `npm run lt1:apply`. End your work with the
+`Env:` verdict and what LT1 could not exercise.
+
 **Migrations are forward-only.** Never edit an applied one. Guard with `if not exists`
 and `drop policy if exists` before create — a permissive policy left undropped defeats
 the scoped one that replaced it, because policies OR together. That has happened here.

@@ -16,15 +16,15 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-90 document(s) under `kb/`.
+91 document(s) under `kb/`.
 
 ## Health
 
 | Metric | Count |
 |---|---:|
-| Documents | 90 |
+| Documents | 91 |
 | Drift-proof (tier 1 + 4) | 57 |
-| Hand-maintained (tier 3 + 5) | 26 |
+| Hand-maintained (tier 3 + 5) | 27 |
 | Past freshness SLA | 21 |
 | Private-content stubs | 6 |
 
@@ -109,6 +109,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | `operations/third-party.md` | principal-platform | P-PF, CA, DO | 2026-07-21 | 365d |
 | `security/model.md` ⚠️ | principal-security | P-SE, SR, P-DA, BE, ALL | 2026-07-21 | 90d |
 | `security/threat-model.md` 🔒 | principal-security | P-SE, SR, CA | 2026-07-21 | 180d |
+| `standards/environments.md` | principal-platform | ALL | 2026-12-24 | 90d |
 
 ## Tier 4 — Append-only
 
@@ -181,7 +182,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | human | 1 |
 | principal-client | 10 |
 | principal-data | 10 |
-| principal-platform | 7 |
+| principal-platform | 8 |
 | principal-playback | 8 |
 | principal-realtime | 2 |
 | principal-security | 6 |

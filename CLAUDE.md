@@ -182,9 +182,9 @@ database, native, and build** topics.
 
 ## Production compatibility — backend is instant, the app takes a week
 
-**There is no staging or test environment. Every backend change lands directly on
-production, the moment it is applied, for every user — including everyone still running
-an older app build.** The mobile app, by contrast, reaches users only after store review
+**Test on LT1 first ([below](#two-backends--lt1-and-production)), but LT1 does not make a change
+safe: the moment a backend change is applied to production, it is live for every user —
+including everyone still running an older app build.** The mobile app, by contrast, reaches users only after store review
 (Apple can take a week or more) and then only as people update; some never do. So at any
 moment production serves **several app versions at once**, and the backend must keep all
 of them working. A feature or a bug fix must never break the app people already have.
@@ -230,6 +230,30 @@ and remember the shipped app is the code at the last **`release: x.y.z`** commit
 (`git log --grep '^release:' -1`), not `main` — check that version too
 (`git grep <name> <release-commit> -- src lib`). Every older release still in use counts. Then say the verdict in the ✅ Your turn
 list as described above.
+
+---
+
+## Two backends — LT1 and production
+
+**LT1 is our test copy of the backend. Everything is built and tested there first, then applied to
+production.** Full rules: [`kb/standards/environments.md`](kb/standards/environments.md); why: ADR-0038.
+
+- **Dev builds use LT1 by default** (amber LT1 badge). `npm run start:prod` uses production. Release
+  builds always use production. `lib/devTarget.ts` stays `'lt1'` in every commit.
+- **The Supabase connector reaches PRODUCTION only.** Never use it to "apply to LT1". Agents cannot reach
+  LT1: put `npm run lt1:apply` in my ✅ Your turn list instead.
+- **Order for a backend change:** CI → I run `lt1:apply` and test → I apply it to production → merge in the
+  same sitting → app release.
+- **Every plan, PR and hand-off states a verdict**, with the reason and where each side stands:
+  `Env: BOTH | PROD ONLY | LT1 ONLY | NONE`. In chat, say it in plain words ("this changes both the test
+  copy and the real one"), and name anything LT1 could not test (push, email, Google/Apple sign-in, edge
+  functions, older app versions).
+- **New user-visible features ship behind a flag, off in production until the app release is live.** The
+  flag system is not built yet: until it is, tell me when a feature would be visible at once.
+- After changing a migration LT1 already ran, it needs `npm run lt1:reset` (keeps people and songs, wipes
+  chats, likes and comments). Prefer a new migration, so `lt1:apply` is enough.
+- Test people and songs: `/studio/lt1`. Its functions live in `scripts/lt1-page.sql`, never in a migration.
+- The repo is public: never commit an LT1 password. They live in `.env.lt1` on my Mac.
 
 ---
 
@@ -373,7 +397,8 @@ livil/
 ## Supabase
 
 - **Project URL**: `https://fqzrmqnlgjeuxzinbqvs.supabase.co` (Mumbai/`ap-south-1`, Micro tier; migrated 2026-07-07 from the old Sydney/Nano project `itmtmeobsclhyczidjct`, kept parked as fallback)
-- **Anon key**: stored in `lib/supabase.ts`
+- **Test project (LT1)**: `https://dvgbjwhdwlpfltazawkb.supabase.co`, in its own organisation — see [Two backends](#two-backends--lt1-and-production)
+- **URLs and anon keys**: stored in `lib/env.ts`
 - **Auth methods**: Email/Password + Google OAuth
 
 ### Database Tables
