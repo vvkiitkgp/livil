@@ -83,7 +83,28 @@ Name whatever was not tested: "deployed, delivery NOT tested".
 
 ## Feature flags
 
-A new user-visible feature ships off in production and is turned on after its app release is live. **The flag system is
-decided but not built yet.** Until it is, say in the plan that a feature cannot be hidden, and ask before merging one that
-must not be seen yet. No flag for bug fixes, copy or styling. A flag never protects a migration: that is live for every
-installed app at once.
+A new user-visible feature ships off in production and is turned on after its app release is live. No flag for bug fixes,
+copy or styling. **A flag never protects a migration**: that is live for every installed app at once.
+
+**Building one**
+1. The feature's migration adds its row, off: `insert into public.app_switches (key) values ('my_feature') on conflict (key) do nothing;`
+2. Add the key to `shared/constants/features.ts`. A test fails if either half is missing.
+3. App and web: `const on = useFeature('my_feature');`, from `src/services/featureFlags.ts` or `web/src/data/featureFlags.ts`.
+   It reads as off until the server says on, then keeps the last answer offline.
+4. Anything the feature writes checks `public.feature_on('my_feature')` on the server too. Hiding a button is not enforcement.
+
+`lt1:apply` turns each new flag on in LT1, once. Dev builds ignore the minimum build.
+
+**Turning it on in production** (the owner, SQL editor), once the release that contains it is live in both stores:
+
+```sql
+select public.set_feature_flag('my_feature', 'testers', p_min_ios => 84, p_min_android => 84);
+select public.set_feature_flag('my_feature', 'everyone');  -- after checking the store build
+select public.set_feature_flag('my_feature', 'off');       -- any time. Open apps hear within about 5 minutes of coming back to the front
+```
+
+Set the minimum builds to the first release that contains the feature. They stay as set until changed. Add a tester with
+`insert into public.feature_testers select id from public.profiles where username = '…';`
+
+Two weeks after `everyone`, remove the key and its checks from the code. **Leave the row on**: installed apps still ask.
+Name a flagged feature in the App Review notes, with a way to reach it (guideline 2.3.1).

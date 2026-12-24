@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-612 TypeScript file(s) under `src/`, 121,612 lines.
+614 TypeScript file(s) under `src/`, 121,761 lines.
 
 ## Size hotspots
 
@@ -395,7 +395,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Services
 
-128 file(s), 24,315 lines.
+130 file(s), 24,464 lines.
 
 | File | Lines |
 |---|---:|
@@ -463,6 +463,7 @@ case the call fails silently wherever its result is discarded.
 | `src/services/__tests__/originalLikes.test.ts` | 117 |
 | `src/services/__tests__/recentlyPlayed.test.ts` | 116 |
 | `src/services/__tests__/commentNotifyCalls.test.ts` | 115 |
+| `src/services/__tests__/featureFlags.test.ts` | 114 |
 | `src/services/follows.ts` | 114 |
 | `src/services/__tests__/profileBadges.test.ts` | 110 |
 | `src/services/__tests__/pushRegistration.test.ts` | 110 |
@@ -516,6 +517,7 @@ case the call fails silently wherever its result is discarded.
 | `src/services/jamHeartbeat.ts` | 42 |
 | `src/services/__tests__/recentReactions.test.ts` | 39 |
 | `src/services/authSession.ts` | 36 |
+| `src/services/featureFlags.ts` | 35 |
 | `src/services/friendActivity.ts` | 33 |
 | `src/services/blurSnapshot.ts` | 29 |
 | `src/services/recentReactions.ts` | 28 |

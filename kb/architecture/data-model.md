@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-data
 consumers: [P-DA, BE, QA, DC]
-last_verified: 2026-11-21
+last_verified: 2026-12-24
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-Reconstructed from 182 migration(s) in `supabase/migrations/`.
+Reconstructed from 183 migration(s) in `supabase/migrations/`.
 
 ## ⚠️ This schema is incomplete
 
@@ -31,7 +31,7 @@ review, or restore. Closing this requires a baseline schema dump.
 
 ## Tables defined in this repository
 
-67 table(s).
+68 table(s).
 
 ### `account_exit_feedback`
 
@@ -129,6 +129,14 @@ RLS enabled · defined in `20261013000000_spotify_reposts.sql`
 | `key` | `text primary key check (key ~ '^[a-z][a-z0-9_]{1,62}$')` |
 | `enabled` | `boolean not null default false` |
 | `updated_at` | `timestamptz not null default now()` |
+
+**Added by later migrations**
+
+| Column | Definition | Migration |
+|---|---|---|
+| `testers_only` | `boolean not null default false` | `20261224000000_feature_flags.sql` |
+| `min_ios_build` | `integer not null default 0` | `20261224000000_feature_flags.sql` |
+| `min_android_build` | `integer not null default 0` | `20261224000000_feature_flags.sql` |
 
 ### `app_update_policy`
 
@@ -367,6 +375,15 @@ RLS enabled · defined in `00000000000000_baseline_schema.sql`
 **Indexes**
 
 - `device_tokens_user_id_idx` `(user_id)`
+
+### `feature_testers`
+
+RLS enabled · defined in `20261224000000_feature_flags.sql`
+
+| Column | Definition |
+|---|---|
+| `user_id` | `uuid primary key references public.profiles (id) on delete cascade` |
+| `created_at` | `timestamptz not null default now()` |
 
 ### `follows`
 
