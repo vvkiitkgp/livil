@@ -67,8 +67,8 @@ Measured on 2026-12-24:
 11. **Every new user-visible feature ships behind a flag that is off in production**, and is turned on after the app
     release that contains it is live. See below.
 
-12. **Test people and songs are managed on a page, `docs/lt1.html`**, by two logins (`me@`, `collab@lt1.test`). Its
-    functions and storage policy are created by `scripts/lt1-seed.sql`, never by a migration, so they cannot exist in
+12. **Test people and songs are managed on a web page, `/studio/lt1`**, by two logins (the owner's and the
+    collaborator's). Its functions and storage policy are created by `scripts/lt1-page.sql`, never by a migration, so they cannot exist in
     production. `reset` keeps people and songs, and rebuilds everything else.
 
 `lt1` complements the production compatibility rules in `CLAUDE.md`. It replaces none of them.

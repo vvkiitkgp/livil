@@ -108,3 +108,4 @@ supabase/.temp/
 
 # LT1 test database password (scripts/lt1.sh)
 .env.lt1
+.env.lt1.new

@@ -3,6 +3,7 @@
 #
 #   scripts/lt1.sh setup    save the connection to .env.lt1 (gitignored), once
 #   scripts/lt1.sh reset    rebuild LT1 from supabase/migrations, keeping its people and songs
+#   scripts/lt1.sh password change the password of the LT1 logins
 #   scripts/lt1.sh apply    run only the migration files LT1 does not have yet
 #   scripts/lt1.sh status   say what LT1 has, lacks, and gets wrong. Changes nothing
 #
@@ -215,13 +216,9 @@ SQL
   printf '\r\033[KRan %s migration files.\n' "$total"
   quiet_jobs
   add_people
+  add_page
   cmd_checks
-  cat <<EOF
-
-Sign in to the app on LT1, or to the LT1 page:   me@lt1.test       $(secret LT1_TEST_PASSWORD)
-Your collaborator's login for the LT1 page:      collab@lt1.test   $(secret LT1_COLLAB_PASSWORD)
-Every artist uses the first password too, e.g. anirudh_test@lt1.test
-EOF
+  show_logins
 }
 
 # Made once and kept in .env.lt1. Not in the repo: LT1's address and key are public, so a
@@ -229,6 +226,43 @@ EOF
 secret() {
   grep -q "^$1=" "$ENV_FILE" || echo "$1=$(node -p 'require("crypto").randomBytes(6).toString("hex")')" >> "$ENV_FILE"
   sed -n "s/^$1=//p" "$ENV_FILE"
+}
+
+show_logins() {
+  cat <<EOF
+
+Sign in to the LT1 page, or to the app on LT1:
+  vvk.lt1@livil.com       $(secret LT1_TEST_PASSWORD)
+  susanth.lt1@livil.com   $(secret LT1_COLLAB_PASSWORD)
+Every artist uses the first password too, e.g. anirudh_test@lt1.test
+EOF
+}
+
+# One password for both logins and every artist. Asked for, never an argument, so it stays out
+# of the shell history and the public repo.
+cmd_password() {
+  connect; need_marker; need_built
+  local pw
+  umask 077
+  read -rsp 'New password for the LT1 logins (nothing shows while you type): ' pw; echo
+  case "$pw" in *[!A-Za-z0-9@._!#%+=-]*) die 'use only letters, numbers and @ . _ ! # % + = -' ;; esac
+  [ "${#pw}" -ge 6 ] || die 'it needs at least 6 characters.'
+  ( grep -vE '^LT1_(TEST|COLLAB)_PASSWORD=' "$ENV_FILE"
+    printf 'LT1_TEST_PASSWORD=%s\nLT1_COLLAB_PASSWORD=%s\n' "$pw" "$pw" ) > "$ENV_FILE.new"
+  chmod 600 "$ENV_FILE.new"; mv "$ENV_FILE.new" "$ENV_FILE"
+  add_page
+  { printf "\\set pw '%s'\n" "$pw"; cat <<'SQL'
+update auth.users set encrypted_password = extensions.crypt(:'pw', extensions.gen_salt('bf'))
+where email like '%@lt1.test' or id in ('a1700000-0000-4000-8000-000000000098', 'a1700000-0000-4000-8000-000000000099');
+SQL
+  } | q --single-transaction -f - >/dev/null || die 'the password was not changed.'
+  echo 'ok    password changed for vvk.lt1@livil.com, susanth.lt1@livil.com and every artist'
+}
+
+# The web page's functions and its two logins. Safe to repeat.
+add_page() {
+  q --single-transaction -f "$ROOT/scripts/lt1-page.sql" >/dev/null || die 'setting up the LT1 page failed.'
+  echo 'ok    the LT1 page is up to date'
 }
 
 add_people() {
@@ -265,7 +299,9 @@ cmd_apply() {
     run_file "$MIGRATIONS/$f"
   done
   quiet_jobs
+  add_page
   cmd_checks
+  show_logins
 }
 
 cmd_status() { connect; need_marker; need_built; cmd_checks; }
@@ -305,6 +341,7 @@ case "${1:-}" in
   setup)  cmd_setup ;;
   reset)  cmd_reset ;;
   apply)  cmd_apply ;;
+  password) cmd_password ;;
   status) cmd_status ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
