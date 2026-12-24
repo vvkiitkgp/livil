@@ -14,7 +14,7 @@ related_adrs: [ADR-0004, ADR-0015]
 
 | | |
 |---|---|
-| **Status** | **Proposed**, awaiting human ratification. The hosted trial passed on 2026-12-24 (all 182 migrations). The script, the dev switch and the LT1 page exist; flags, the connector lock and the agent rules do not |
+| **Status** | **Proposed**, awaiting human ratification. The hosted trial passed on 2026-12-24 (all 182 migrations). The script, the dev switch, the LT1 page, the agent rules and the connector prompt exist; flags do not |
 | **Date** | 2026-12-24 |
 | **Domain** | platform |
 | **Decided by** | Board debate: principal-data, principal-security, principal-platform, principal-client, plus the adversarial-critic. Not routed: realtime (push and jam matter only as configuration here), playback (untouched). The chief-architect ran triage but could not dispatch agents, so the main session ran the rounds and wrote this synthesis. **Decisions 3, 5, 8 and 11 were changed or added after the debate**, on the owner's direction that everything is developed in `lt1` and every feature ships behind a flag; the Board has not reviewed them |
@@ -66,10 +66,9 @@ Measured on 2026-12-24:
     fails, this decision reopens.
 11. **Every new user-visible feature ships behind a flag that is off in production**, and is turned on after the app
     release that contains it is live. See below.
-
 12. **Test people and songs are managed on a web page, `/studio/lt1`**, by two logins (the owner's and the
-    collaborator's). Its functions and storage policy are created by `scripts/lt1-page.sql`, never by a migration, so they cannot exist in
-    production. `reset` keeps people and songs, and rebuilds everything else.
+    collaborator's). Its functions and storage policy are created by `scripts/lt1-page.sql`, never by a migration, so they
+    cannot exist in production. `reset` keeps people and songs, and rebuilds everything else.
 
 `lt1` complements the production compatibility rules in `CLAUDE.md`. It replaces none of them.
 
