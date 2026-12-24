@@ -10,14 +10,14 @@ supersedes: []
 related_adrs: [ADR-0004, ADR-0015]
 ---
 
-# ADR-0038 — Run a second, disposable Supabase project (`lt1`) and state an environment verdict on every change
+# ADR-0038 — Develop in a disposable Supabase project (`lt1`) and release features behind flags
 
 | | |
 |---|---|
 | **Status** | **Proposed**, awaiting human ratification. Nothing is built |
 | **Date** | 2026-12-24 |
 | **Domain** | platform |
-| **Decided by** | Board debate: principal-data, principal-security, principal-platform, principal-client, plus the adversarial-critic. Not routed: realtime (push and jam matter only as configuration here), playback (untouched). The chief-architect ran triage but could not dispatch agents, so the main session ran the rounds and wrote this synthesis |
+| **Decided by** | Board debate: principal-data, principal-security, principal-platform, principal-client, plus the adversarial-critic. Not routed: realtime (push and jam matter only as configuration here), playback (untouched). The chief-architect ran triage but could not dispatch agents, so the main session ran the rounds and wrote this synthesis. **Decisions 3, 5, 8 and 11 were changed or added after the debate**, on the owner's direction that everything is developed in `lt1` and every feature ships behind a flag; the Board has not reviewed them |
 
 ---
 
@@ -46,30 +46,57 @@ Measured on 2026-12-24:
 2. **One script, `scripts/lt1.sh` (`reset`, `apply`, `status`).** It accepts only the `lt1` ref, refuses the production ref,
    and requires a marker row pasted by hand once. It replays with `psql`, tracked by filename. Scheduled jobs are
    stopped and environment rows repointed *as each file lands*, not at the end.
-3. **`lt1` is rebuilt when it is needed, not kept in sync.** There is no apply on push, no daily run and no required check.
+3. **`lt1` is the owner's everyday backend.** `apply` adds whatever files it is missing; `reset` rebuilds it when it is
+   messy or a migration was edited. Both are run by hand: there is no apply on push, no daily run and no required check.
 4. **Additive changes: CI → `lt1` → production → merge in the same sitting → parity green → app release.** Production goes
    before the merge because web deploys on merge. What is applied is the file in the approved PR, after security review.
    Removals and tightened rules wait for old app versions, using `supabase/held-migrations.txt`.
-5. **Dev builds keep using production. `npm run start:lt1` opts in**, only when `__DEV__` is true, with a visible pill and
-   a separate login and inbox cache. A misconfigured `lt1` crashes and never falls back. Release bundles always use production.
+5. **Dev builds use `lt1` by default; `npm run start:prod` opts in to production.** The choice exists only when `__DEV__`
+   is true, with a visible pill and a separate login and inbox cache per backend. A misconfigured `lt1` crashes and never
+   falls back. Release bundles always use production.
 6. **Every change states a verdict:** `Env: BOTH | PROD ONLY | LT1 ONLY | NONE`, a reason, and the state of each side.
    Whatever `lt1` could not exercise is named, e.g. "deployed, delivery NOT tested".
 7. **A committed `.claude/settings.json` makes production writes through the Supabase connector ask every time.** Without
    it, an agent told to "apply this to lt1" holds one tool, and that tool points at production.
-8. **The contributor works from a fork.** Their branch is never pushed into this repository, where a workflow could read
-   repository secrets.
+8. **The contributor works from a fork, against their own free project** built with the same script, not against `lt1`.
+   `lt1` is now in daily use, and one person's reset would wipe the other's work. Their branch is never pushed into this
+   repository, where a workflow could read repository secrets.
 9. **CI gains pgvector and Postgres 17 before the recommendation PR**, whose migration would otherwise fail the replay.
 10. **Step one is a trial on the hosted project**: replay, sign-up trigger, storage policies, API key format, reset. If it
     fails, this decision reopens.
+11. **Every new user-visible feature ships behind a flag that is off in production**, and is turned on after the app
+    release that contains it is live. See below.
 
 `lt1` complements the production compatibility rules in `CLAUDE.md`. It replaces none of them.
+
+### Feature flags
+
+Extends `app_switches` (ADR-0027), which already holds two live switches. Its existing functions stay unchanged, because
+shipped apps call them.
+
+- Each flag gains an **audience** (`off`, `testers`, `everyone`) and a **minimum app build** per platform. One new function
+  returns the flags that are on for the caller, so a new flag needs a row and not a new function.
+- One flag covers the app, the web and the backend. **Hiding a button is not enforcement**: any new write path checks the
+  flag on the server too, as `posts_spotify_switch_guard` does.
+- The app and web keep the last known answer. With none, or if the function is missing, a flag reads as **off**.
+- New flags are on in `lt1` and `off` in production. The row is part of the feature's migration, always as `off`;
+  the `lt1` script turns it on there.
+- Turning on: app release live → `testers` → check on the store build → `everyone`. Turning off needs no release.
+- **A flag does not protect a migration, an access rule or a changed existing function.** Those are live for every
+  installed app the moment they are applied, so the compatibility rules still apply in full. Native code cannot be
+  switched off either, only the entry point to it.
+- No flag for bug fixes, copy or styling. A risky rewrite of an existing screen does get one.
+- Two weeks after `everyone`, the flag's code is removed. **Its row stays on**, because installed apps still ask for it.
+- App Review guideline 2.3.1 forbids hidden or dormant features, so a flagged feature is named in the review notes with a
+  way for the reviewer to reach it.
 
 ### Verdict by change type
 
 | Change | Verdict | Note |
 |---|---|---|
-| Migration, access rule, storage rule, extension | BOTH | A purely additive one with green CI may skip `lt1`, with a stated reason |
+| Migration, access rule, storage rule, extension | BOTH | `lt1` first |
 | Edge function | BOTH | Its migration first. Say what missing secrets left untested |
+| Feature flag | BOTH | On in `lt1`; off in production until the release is live |
 | Scheduled job, configuration row | BOTH | Values may differ; never copy a production URL |
 | Secret, dashboard setting | BOTH | Entered twice. Omit the secret on `lt1` until it is needed |
 | Third-party service | BOTH | A separate key with a spending cap |
@@ -79,7 +106,7 @@ Measured on 2026-12-24:
 | Urgent fix | BOTH | Production may go first |
 | Rollback | BOTH | A new forward migration |
 | Web, mobile JS, native | NONE | Say so if it depends on a backend change |
-| Test data, contributor experiments | LT1 ONLY | |
+| Test data, experiments | LT1 ONLY | |
 
 ## Alternatives considered
 
@@ -87,17 +114,20 @@ Measured on 2026-12-24:
 |---|---|
 | Supabase branching | Follows the broken migration history, and sits in the production organisation |
 | Local Supabase stack | No pause, no cost and easy resets, but needs Docker, awkward phone networking, and cannot be shared with the contributor. The strongest fallback if the hosted trial fails |
-| Two test projects, one per person | Twice the upkeep. Do it when the first real collision happens |
-| Dev builds default to `lt1` | 57% of merges are client only and want a real feed, so it would be bypassed daily |
-| GitHub workflow that applies to `lt1` on push and daily | Serves a project that is idle most weeks, and routine red runs teach people to ignore red |
+| One `lt1` shared with the contributor | The debate's choice, dropped once `lt1` became the daily default (decision 8) |
+| Dev builds default to production | The debate's choice: 57% of merges are client only and want a real feed. The owner chose `lt1` for all development |
+| A hosted flag service | Another vendor, SDK and set of keys for a job one existing table can do |
+| GitHub workflow that applies to `lt1` on push and daily | Routine red runs teach people to ignore red. One command does the same when needed |
 | Vercel previews on `lt1` | Break whenever `lt1` is paused or carries experiments. `web/.env.local` covers it |
 | A copy of production | Real people's data, and 2.6 GB of media against a 1 GB plan |
 | A separate installable test app | Second app ID, Firebase entry and sign-in setup, for no present need |
 
 ## Consequences
 
-- Extra hands-on time is zero for the 72% of merges without backend work. For the rest, principals estimated 3–10 minutes
-  each. That is unmeasured.
+- For changes without backend work the extra hands-on time is the flag alone. For backend work, principals estimated 3–10
+  minutes more. That is unmeasured.
+- Client work now sees sample data, not the real feed, so the seed has to be good enough to design against.
+- Each flag is a second path through the code until it is removed. Forgotten flags are the main long-term cost.
 - Likely to be caught: broken triggers and access rules, missing table grants, broken flows.
 - **Not caught:** a production change that was forgotten, faults that depend on production's history (the account deletion
   bug, #368), scale, older app versions unless tested deliberately, native behaviour, push and email delivery.
@@ -109,7 +139,8 @@ Measured on 2026-12-24:
 ## Dissent
 
 - **adversarial-critic:** `lt1` will not become a habit, and should belong to the contributor while their work is active.
-  Adopted in part: reset on use, additive changes may skip it, and resets are announced to the contributor.
+  Adopted in part: the contributor gets a separate project. The owner's daily default answers the habit objection, unless
+  the owner lives in `start:prod`.
 - **adversarial-critic:** deny production writes through the connector outright. Adopted as "ask every time", because the
   owner relies on agents for backend work. Denying is safer.
 - **principal-security:** apply to production only from merged `main`. Not adopted, because web would deploy against a
@@ -119,7 +150,8 @@ Measured on 2026-12-24:
 ## Revisit when
 
 - The hosted trial fails.
-- The owner and contributor block each other once: add a second project.
+- The owner finds themselves mostly on `start:prod`: the default is then theatre, and production should be the default again.
+- More than ten flags are live at once: stop and clean up.
 - Cloud agents need to apply to `lt1`: add the workflow, and first move production secrets into a GitHub Environment
   limited to `main`.
-- `lt1` goes unused for two months after the recommendation work ends: delete it.
+- `lt1` goes unused for two months: delete it.
