@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { imageProblem, songProblem, titleFromFile, uniqueCredits, withUploader } from '../lt1';
+import { imageProblem, songMatches, songProblem, titleFromFile, uniqueCredits, withUploader } from '../lt1';
 
 describe('LT1 page', () => {
   it('always talks to LT1, whatever backend the dashboard was built for', () => {
@@ -19,6 +19,13 @@ describe('LT1 page', () => {
   it('takes the title from the file name', () => {
     expect(titleFromFile("Mr. Song (Don't Stop).mp3")).toBe("Mr. Song (Don't Stop)");
     expect(titleFromFile(`${'x'.repeat(200)}.mp3`)).toHaveLength(120);
+  });
+
+  it('finds a song by title, uploader or collaborator', () => {
+    const song = { id: '1', title: 'Hukum - Thalaivar Alappara', url: '', cover: null, credits: [{ person: null, name: 'Rosalía', role: 'Vocals' }] };
+    const finds = (search: string) => songMatches(search, song, { name: 'A. R. Rahman', username: 'arr_test' });
+    for (const search of ['', '  ', 'hukum', 'ALAPPARA huk', 'a. r. rahman', 'AR Rahman', 'rosalia', 'hukum rahman']) expect([search, finds(search)]).toEqual([search, true]);
+    for (const search of ['jailer', 'hukum anirudh']) expect([search, finds(search)]).toEqual([search, false]);
   });
 
   it('always gives the uploader a row of their own, first', () => {

@@ -121,6 +121,12 @@ async function upload(bucket: Bucket, path: string, file: File, type: string, on
   return `${URL}/storage/v1/object/public/${bucket}/${path}`;
 }
 
+/** Every word of the search is in the title, the uploader or a collaborator. */
+export function songMatches(search: string, song: Lt1Song, uploader: Pick<Lt1Person, 'name' | 'username'>): boolean {
+  const text = [song.title, uploader.name ?? '', uploader.username, ...song.credits.map(c => c.name)].map(nameKey).join(' ');
+  return search.split(/\s+/).map(nameKey).every(word => text.includes(word));
+}
+
 /** Best effort: a file left behind is harmless, so this never stops a delete. */
 async function removeFiles(urls: (string | null)[]) {
   for (const bucket of ['tracks-media', 'avatars'] as const) {

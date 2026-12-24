@@ -19,6 +19,7 @@ import {
 import { nameKey, readSongTags } from '../upload/songTags';
 import { FileButton } from './Lt1FileButton';
 import { detailsProblem, SongForm } from './Lt1SongForm';
+import { SongsPanel, UploadForDialog } from './Lt1Songs';
 import './lt1.css';
 
 /** A song picked but not on LT1 yet. */
@@ -28,6 +29,7 @@ type Draft = SongDetails & {
 };
 type Open =
   | { kind: 'person'; person: Lt1Person | null }
+  | { kind: 'upload'; files: File[] }
   | { kind: 'delete-person'; person: Lt1Person }
   | { kind: 'delete-song'; song: Lt1Song };
 
@@ -47,6 +49,8 @@ export function Lt1() {
   const [people, setPeople] = useState<Lt1Person[] | null>(null);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  /** The song to open for editing on the selected profile. */
+  const [editSong, setEditSong] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -169,6 +173,13 @@ export function Lt1() {
     }));
   };
 
+  const show = (p: Lt1Person, songId: string | null = null) => {
+    setSelected(p.id);
+    setEditSong(songId);
+    window.scrollTo(0, 0);
+  };
+  const closeOpen = useCallback(() => setOpen(null), []);
+
   const pickImage = (file: File, work: () => Promise<unknown>, done: string) => {
     const problem = imageProblem(file);
     if (problem) setNote({ text: problem, bad: true });
@@ -184,7 +195,7 @@ export function Lt1() {
         <strong>LIVIL</strong><span className="lt1__badge">LT1</span><span className="hint">Test profiles</span>
         {signedIn && <Button variant="ghost" size="sm" onClick={() => void lt1.auth.signOut({ scope: 'local' })}>Sign out</Button>}
       </header>
-      <main className="lt1__main">
+      <main className={signedIn && people && !person ? 'lt1__main lt1__main--wide' : 'lt1__main'}>
         {!signedIn ? (
           <SignIn onSignedIn={list => { setPeople(list); setSignedIn(true); }} />
         ) : !people ? (
@@ -193,6 +204,7 @@ export function Lt1() {
         ) : person ? (
           <Person
             key={person.id}
+            editFirst={editSong}
             person={person}
             people={people}
             roles={roles}
@@ -211,21 +223,26 @@ export function Lt1() {
             onPhoto={f => pickImage(f, () => setPhoto(person, f), 'Photo saved')}
           />
         ) : (
-          <>
-            <div className="lt1__row">
-              <h1 className="lt1__title">Profiles</h1>
-              <Button onClick={() => setOpen({ kind: 'person', person: null })}>New profile</Button>
+          <div className="lt1__home">
+            <div className="lt1__profiles">
+              <a className="lt1__jump" href="#lt1-songs">All songs ({people.reduce((n, p) => n + p.songs.length, 0)}) ↓</a>
+              <div className="lt1__row">
+                <h1 className="lt1__title">Profiles</h1>
+                <Button onClick={() => setOpen({ kind: 'person', person: null })}>New profile</Button>
+              </div>
+              <div className="lt1__grid">
+                {people.map(p => (
+                  <button key={p.id} type="button" className="lt1__person" onClick={() => show(p)}>
+                    <Avatar url={p.photo} name={p.name} size={76} />
+                    <span>{p.name || p.username}</span>
+                    <span className="hint">{count(p.songs.length)}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="lt1__grid">
-              {people.map(p => (
-                <button key={p.id} type="button" className="lt1__person" onClick={() => { setSelected(p.id); window.scrollTo(0, 0); }}>
-                  <Avatar url={p.photo} name={p.name} size={76} />
-                  <span>{p.name || p.username}</span>
-                  <span className="hint">{count(p.songs.length)}</span>
-                </button>
-              ))}
-            </div>
-          </>
+            <SongsPanel people={people} onUpload={files => setOpen({ kind: 'upload', files })} onPerson={p => show(p)}
+              onEdit={(p, song) => show(p, song.id)} onDelete={song => setOpen({ kind: 'delete-song', song })} />
+          </div>
         )}
       </main>
 
@@ -239,6 +256,10 @@ export function Lt1() {
           onSubmit={(name, bio) => void run(async () => setSelected(await savePerson(open.person, name, bio)),
             open.person ? 'Saved' : 'Profile created. Add a photo and songs.')}
         />
+      )}
+      {open?.kind === 'upload' && people && (
+        <UploadForDialog files={open.files} people={people} onClose={closeOpen}
+          onPick={p => { setOpen(null); show(p); void pickSongs(p, open.files); }} />
       )}
       {open?.kind === 'delete-song' && (
         <ConfirmDialog title={`Delete "${open.song.title}"?`} body="The song, its post, and its likes and comments are removed from LT1."
@@ -316,15 +337,18 @@ function FormDialog({ title, action, field, value, max, bio, busy, onClose, onSu
   );
 }
 
-function Person({ person, people, roles, busy, drafts, onBack, onOpen, onSongs, onPhoto, onDraft, onDropDraft, onSend, onRole, onCreateProfile, onSave, onNote }: {
-  person: Lt1Person; people: Lt1Person[]; roles: string[]; busy: boolean; drafts: Draft[];
+function Person({ person, editFirst, people, roles, busy, drafts, onBack, onOpen, onSongs, onPhoto, onDraft, onDropDraft, onSend, onRole, onCreateProfile, onSave, onNote }: {
+  person: Lt1Person; editFirst: string | null; people: Lt1Person[]; roles: string[]; busy: boolean; drafts: Draft[];
   onBack: () => void; onOpen: (o: Open) => void; onSongs: (files: File[]) => void; onPhoto: (file: File) => void;
   onDraft: (key: string, change: Partial<Draft>) => void; onDropDraft: (key: string) => void; onSend: (drafts: Draft[]) => void;
   onRole: (credit: Lt1Credit) => void; onCreateProfile: (name: string) => Promise<string | null>;
   onSave: (song: Lt1Song, details: SongDetails) => Promise<boolean>; onNote: (text: string) => void;
 }) {
   const [over, setOver] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(editFirst);
+  useEffect(() => {
+    if (editFirst) document.getElementById(`song-${editFirst}`)?.scrollIntoView({ block: 'start' });
+  }, [editFirst]);
   const ready = drafts.filter(d => d.state === 'ready');
   const complete = ready.filter(d => !detailsProblem(d));
   const sending = drafts.some(d => d.state === 'sending');
@@ -384,7 +408,7 @@ function Person({ person, people, roles, busy, drafts, onBack, onOpen, onSongs, 
       )}
 
       {person.songs.map(s => (
-        <div key={s.id} className="lt1__song">
+        <div key={s.id} id={`song-${s.id}`} className="lt1__song">
           {editing === s.id ? (
             <SongEditor person={person} song={s} people={people} roles={roles} busy={busy} onClose={() => setEditing(null)}
               onSave={onSave} onCreateProfile={onCreateProfile} onNote={onNote} takeImage={takeImage} />
