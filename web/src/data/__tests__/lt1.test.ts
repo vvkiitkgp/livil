@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { imageProblem, songProblem, titleFromFile } from '../lt1';
+
+describe('LT1 page', () => {
+  it('always talks to LT1, whatever backend the dashboard was built for', () => {
+    const source = readFileSync(join(__dirname, '../lt1.ts'), 'utf8');
+    expect(source.match(/https:\/\/\w+\.supabase\.co/g)).toEqual(['https://dvgbjwhdwlpfltazawkb.supabase.co']);
+    expect(source).not.toMatch(/from '\.\.\/supabase'|import\.meta\.env/);
+  });
+
+  it('accepts what Livil plays, up to 50 MB', () => {
+    expect(songProblem({ name: 'A.MP3', size: 1 })).toBeNull();
+    expect(songProblem({ name: 'notes.txt', size: 1 })).toMatch(/Not a song/);
+    expect(songProblem({ name: 'a.wav', size: 51 * 1024 * 1024 })).toMatch(/50 MB/);
+    expect(imageProblem({ name: 'a.heic', size: 1 })).toMatch(/JPG/);
+  });
+
+  it('takes the title from the file name', () => {
+    expect(titleFromFile("Mr. Song (Don't Stop).mp3")).toBe("Mr. Song (Don't Stop)");
+    expect(titleFromFile(`${'x'.repeat(200)}.mp3`)).toHaveLength(120);
+  });
+});

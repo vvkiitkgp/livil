@@ -31,6 +31,11 @@
   ],
   "redirects": [
     {
+      "source": "/lt1",
+      "destination": "/studio/lt1",
+      "permanent": false
+    },
+    {
       "source": "/studio",
       "destination": "/studio/",
       "permanent": false

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { useAuthState } from './auth/session';
 import { Button } from './components/Button';
@@ -19,6 +19,9 @@ import { Contact } from './screens/Contact';
 import type { Session } from '@supabase/supabase-js';
 
 import { STUDIO_BASE, studioPath } from './basePath';
+
+// Its own file, so artists never download it.
+const Lt1 = lazy(() => import('./screens/Lt1').then(m => ({ default: m.Lt1 })));
 
 /**
  * Routing.
@@ -99,6 +102,16 @@ export function App() {
           setForgot(false);
         }}
       />
+    );
+  }
+
+  // Before the gate as well: this page has its own LT1 sign-in, and whoever uses it may not
+  // have a Livil account at all.
+  if (path.replace(/\/$/, '') === studioPath('/lt1')) {
+    return (
+      <Suspense fallback={<main className="auth bg-stage" aria-busy="true" />}>
+        <Lt1 />
+      </Suspense>
     );
   }
 
