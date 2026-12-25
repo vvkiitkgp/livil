@@ -44,6 +44,14 @@
 --   count, and every line differs for reasons that are not about the schema.
 -- ============================================================================
 
+-- Types and functions print with or without their schema depending on the connection's
+-- search_path, and the two sides differ: production's read-only role may not use the
+-- `extensions` schema, CI's superuser may. Pinned, so `extensions.vector` reads the same on
+-- both. Inside a transaction, so it also holds through a transaction-mode pooler.
+\set QUIET on
+begin read only;
+set local search_path = public;
+
 with pol as (
   select
     c.relname                                                     as tbl,
@@ -137,3 +145,5 @@ select format('TRIGGER %s.%s enabled=%s def=%s',
    and not t.tgisinternal
 
 order by 1;
+
+commit;

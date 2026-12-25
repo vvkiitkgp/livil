@@ -26,7 +26,7 @@ env:
 
 # Runners stay on `ubuntu-latest` deliberately, not pinned to an image. Everything a job
 # depends on is already pinned by the job itself — Node (above), Postgres server (the
-# `postgres:15` / `postgres:17` service images), Deno (setup-deno) — so the image only
+# `pgvector/pgvector` pg15 / pg17 service images), Deno (setup-deno) — so the image only
 # contributes bash, git, Docker and the psql CLIENT. psql reads older servers and
 # schema-parity runs the same client against both sides, so the 24.04 → 26.04 move
 # (psql 16 → 18) cannot make the two fingerprints disagree. Verified on ubuntu-26.04
@@ -146,7 +146,7 @@ jobs:
     # tables had no CREATE TABLE anywhere and a replay failed immediately.
     services:
       postgres:
-        image: postgres:15
+        image: pgvector/pgvector:0.8.2-pg15
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
@@ -173,6 +173,13 @@ jobs:
           create schema if not exists auth;
           create schema if not exists storage;
           create schema if not exists realtime;
+          -- As on Supabase: extensions live here, and it is on every connection's search_path.
+          -- The image is stock Postgres plus pgvector, at the version production offers, so a
+          -- migration can `create extension vector with schema extensions`. Never `public`: its
+          -- functions would become callable by clients and flood the parity fingerprint.
+          create schema if not exists extensions;
+          grant usage on schema extensions to public;
+          alter database postgres set search_path = "$user", public, extensions;
           -- `email` and its unique index mirror the real auth.users. LIV-74's deletion
           -- ledger hashes the address, and the re-signup test needs the uniqueness to be
           -- present for "the address is free again" to mean anything.
@@ -1117,7 +1124,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
@@ -1141,6 +1148,10 @@ jobs:
           create schema if not exists auth;
           create schema if not exists storage;
           create schema if not exists realtime;
+          -- As in the `migrations` job.
+          create schema if not exists extensions;
+          grant usage on schema extensions to public;
+          alter database postgres set search_path = "$user", public, extensions;
           create table if not exists auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now(), last_sign_in_at timestamptz, created_at timestamptz default now(), confirmation_sent_at timestamptz, recovery_sent_at timestamptz, invited_at timestamptz);
           create unique index if not exists users_email_key on auth.users (email);
           create table if not exists auth.identities (id uuid default gen_random_uuid() primary key, user_id uuid references auth.users (id) on delete cascade, provider text);
