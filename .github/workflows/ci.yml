@@ -311,6 +311,15 @@ jobs:
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -c "drop trigger if exists on_auth_user_created on auth.users;"
+      # Recommendation audio pilot (20261227000000+): runs before the blanket grants
+      # so ACL assertions verify the migrations' real least-privilege boundaries.
+      - name: Recommendation audio pilot tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f supabase/tests/rls/recommendation-audio-pilot.test.sql
+
       - name: Grant table access to the app roles
         env:
           PGPASSWORD: postgres

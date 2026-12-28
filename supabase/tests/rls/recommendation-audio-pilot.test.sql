@@ -15,18 +15,31 @@ begin
 exception when insufficient_privilege or check_violation or invalid_parameter_value then
   return true;
 end $$;
+
 -- Assert actual ACLs before any harness overrides.
-select pg_temp.assert('client and worker cannot read embeddings',
+select pg_temp.assert('client and worker cannot read embeddings or dispatch state',
   not exists(select 1 from unnest(array['anon','authenticated','service_role','recommendation_worker']) r
     where has_table_privilege(r,'public.track_embeddings','SELECT')
-       or has_table_privilege(r,'public.rec_settings','SELECT')));
+       or has_table_privilege(r,'public.rec_settings','SELECT')
+       or has_table_privilege(r,'public.rec_dispatch_state','SELECT')));
 select pg_temp.assert('clients cannot execute worker RPCs',
   not exists(select 1 from unnest(array['anon','authenticated','service_role']) r
     cross join unnest(array['public.rec_claim_tracks(uuid[])','public.rec_finish_track(uuid,uuid,extensions.vector,text)',
       'public.rec_track_status(uuid)','public.rec_similar_tracks(uuid,integer)']) f
     where has_function_privilege(r,f,'EXECUTE')));
-select pg_temp.assert('worker cannot execute internal eligibility',
-  not has_function_privilege('recommendation_worker','public.rec_eligible_tracks()','EXECUTE'));
+select pg_temp.assert('only service_role can execute serving/service RPCs',
+  not exists(select 1 from unnest(array['anon','authenticated','recommendation_worker']) r
+    cross join unnest(array['public.recommend_tracks(uuid,integer)','public.rec_service_track_status(uuid)',
+      'public.rec_service_claim_track(uuid)','public.rec_service_finish_track(uuid,uuid,extensions.vector,text)']) f
+    where has_function_privilege(r,f,'EXECUTE'))
+  and not exists(select 1 from unnest(array['public.recommend_tracks(uuid,integer)','public.rec_service_track_status(uuid)',
+      'public.rec_service_claim_track(uuid)','public.rec_service_finish_track(uuid,uuid,extensions.vector,text)']) f
+    where not has_function_privilege('service_role',f,'EXECUTE')));
+select pg_temp.assert('no API or worker role can execute internal eligibility or dispatch helpers',
+  not exists(select 1 from unnest(array['anon','authenticated','service_role','recommendation_worker']) r
+    cross join unnest(array['public.rec_eligible_tracks()','public.rec_dispatch_try(uuid)',
+      'public.rec_dispatch_on_upload()','public.rec_catchup_dispatch(integer)']) f
+    where has_function_privilege(r,f,'EXECUTE')));
 
 -- All UUIDs, users, URLs and vectors below are synthetic.
 insert into auth.users(id,email) values ('00000000-0000-4000-8000-000000000001','rec-fixture@example.test');
@@ -90,4 +103,48 @@ select pg_temp.assert('unpublish removes completed embedding',not exists(select 
 set local role recommendation_worker;
 select pg_temp.assert('unpublished absent from recommendations',(select count(*)=0 from public.rec_similar_tracks(:'a',50)));
 reset role;
+
+-- 20261228000000: media.* filename, allow_all_tracks, >3 batch claim, service_role RPCs, dispatch trigger.
+insert into public.tracks(id,uploader_id,title,media_kind,audio_url,duration_seconds)
+select ('00000000-0000-4000-8000-00000000001'||i)::uuid,
+ '00000000-0000-4000-8000-000000000001','Synthetic media track '||i,'audio',
+ 'https://exampleproject.supabase.co/storage/v1/object/public/tracks-media/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-00000000001'||i||'/media.mp3',60
+from generate_series(5,8) i;
+insert into public.posts(id,author_id,kind,track_id)
+select ('00000000-0000-4000-8000-00000000002'||i)::uuid,
+ '00000000-0000-4000-8000-000000000001','upload',
+ ('00000000-0000-4000-8000-00000000001'||i)::uuid
+from generate_series(5,8) i;
+\set e '00000000-0000-4000-8000-000000000015'
+\set f '00000000-0000-4000-8000-000000000016'
+\set g '00000000-0000-4000-8000-000000000017'
+\set h '00000000-0000-4000-8000-000000000018'
+
+update public.rec_settings set allow_all_tracks = true;
+select pg_temp.assert('allow_all_tracks includes unapproved and media.* tracks',
+  (select count(*) = 5 from public.rec_eligible_tracks() where track_id in (:'d',:'e',:'f',:'g',:'h')));
+set local role recommendation_worker;
+select pg_temp.assert('batch claim accepts more than 3 tracks',
+  (select count(*) = 4 from public.rec_claim_tracks(array[:'d',:'e',:'f',:'g']::uuid[])));
+reset role;
+
+set local role service_role;
+select lease_token::text as token_h from public.rec_service_claim_track(:'h') \gset
+select pg_temp.assert('service_role finish succeeds',
+  public.rec_service_finish_track(:'h',:'token_h',
+    array_prepend(1.0::real,array_fill(0.0::real,array[521]))::extensions.vector));
+select pg_temp.assert('service_role status reports succeeded',
+  public.rec_service_track_status(:'h') = 'succeeded');
+select pg_temp.assert('recommend_tracks returns ranked match for service_role',
+  (select count(*) = 1 and bool_and(track_id = :'h' and post_id = '00000000-0000-4000-8000-000000000028' and abs(similarity - 1) < 0.000001)
+     from public.recommend_tracks(:'a', 10)));
+reset role;
+
+select pg_temp.assert('dispatch returns no_vault cleanly without blocking',
+  public.rec_dispatch_try(:'e') in ('already_handled','no_vault'));
+select pg_temp.assert('catchup runs cleanly without vault',
+  public.rec_catchup_dispatch(5) = 0);
+select pg_temp.assert('upload trigger is installed on public.posts',
+  exists(select 1 from pg_trigger where tgrelid = 'public.posts'::regclass
+    and tgname = 'trg_posts_rec_dispatch' and not tgisinternal));
 rollback;

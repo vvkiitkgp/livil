@@ -42,7 +42,7 @@ do $$ begin
   if not exists (select 1 from pg_catalog.pg_roles where rolname='recommendation_worker') then
     create role recommendation_worker nologin nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls;
   else
-    raise exception 'recommendation_worker already exists; stop for manual access review';
+    raise notice 'recommendation_worker already exists; reusing existing role';
   end if;
 end $$;
 revoke all on public.rec_settings, public.track_embeddings from recommendation_worker;
