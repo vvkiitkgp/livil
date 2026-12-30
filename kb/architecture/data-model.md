@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-data
 consumers: [P-DA, BE, QA, DC]
-last_verified: 2026-12-24
+last_verified: 2026-12-30
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-Reconstructed from 183 migration(s) in `supabase/migrations/`.
+Reconstructed from 187 migration(s) in `supabase/migrations/`.
 
 ## ⚠️ This schema is incomplete
 
@@ -31,7 +31,7 @@ review, or restore. Closing this requires a baseline schema dump.
 
 ## Tables defined in this repository
 
-68 table(s).
+71 table(s).
 
 ### `account_exit_feedback`
 
@@ -1024,6 +1024,8 @@ RLS enabled · defined in `00000000000000_baseline_schema.sql`
 - `trg_posts_stamp_created_at` — before insert (`20261105000000_server_time_on_writes.sql`)
 - `trg_posts_keep_created_at` — before update of created_at (`20261105000000_server_time_on_writes.sql`)
 - `trg_posts_transcode_dispatch` — after insert (`20261117000000_transcode_dispatch_on_upload.sql`)
+- `trg_rec_unpublish` — after delete or update of kind,track_id,author_id (`20261227000000_recommendation_audio_pilot.sql`)
+- `trg_posts_rec_dispatch` — after insert (`20261228000000_rec_production_readiness.sql`)
 
 ### `profile_badges`
 
@@ -1243,6 +1245,40 @@ RLS enabled · defined in `20261025000000_scheduled_pushes.sql`
 **Triggers**
 
 - `push_slots_stamp` — before update (`20261025000000_scheduled_pushes.sql`)
+
+### `rec_dispatch_state`
+
+RLS enabled · defined in `20261228000000_rec_production_readiness.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `integer primary key default 1 check (id = 1)` |
+| `window_started_at` | `timestamptz` |
+| `window_count` | `integer not null default 0 check (window_count >= 0)` |
+| `pending` | `boolean not null default false` |
+| `pending_since` | `timestamptz` |
+| `dispatches` | `bigint not null default 0` |
+
+### `rec_settings`
+
+RLS enabled · defined in `20261227000000_recommendation_audio_pilot.sql`
+
+| Column | Definition |
+|---|---|
+| `singleton` | `boolean primary key default true check (singleton)` |
+| `enabled` | `boolean not null default false` |
+| `media_base` | `text check (media_base ~ '^https://[a-z0-9]+[.]supabase[.]co/storage/v1/object/public/tracks-media/$')` |
+| `approved_track_ids` | `uuid[] not null default '{}'::uuid[]` |
+
+**Table constraints**
+
+- `check (not enabled or media_base is not null)`
+
+**Added by later migrations**
+
+| Column | Definition | Migration |
+|---|---|---|
+| `allow_all_tracks` | `boolean not null default false` | `20261228000000_rec_production_readiness.sql` |
 
 ### `search_result_taps`
 
@@ -1534,6 +1570,32 @@ RLS enabled · defined in `20260922100000_track_copyright_scans.sql`
 - `trg_track_copyright_scans_guard` — BEFORE UPDATE (`20260922100000_track_copyright_scans.sql`)
 - `trg_track_copyright_scans_snapshot` — BEFORE INSERT (`20260923070000_freeze_the_empty_slot_and_keep_the_record.sql`)
 
+### `track_embeddings`
+
+RLS enabled · defined in `20261227000000_recommendation_audio_pilot.sql`
+
+| Column | Definition |
+|---|---|
+| `track_id` | `uuid not null references public.tracks(id) on delete cascade` |
+| `model_version` | `text not null check (model_version = 'clap-probe-v1')` |
+| `status` | `text not null check (status in ('processing','succeeded','failed'))` |
+| `embedding` | `extensions.vector(522)` |
+| `error_code` | `text check (error_code in ('download_failed','unsupported_media','resource_limit','inference_failed','invalid_embedding'))` |
+| `lease_token` | `uuid` |
+| `lease_expires_at` | `timestamptz` |
+| `attempts` | `integer not null check (attempts between 1 and 2)` |
+| `updated_at` | `timestamptz not null default now()` |
+
+**Table constraints**
+
+- `primary key(track_id,model_version)`
+- `check (
+    (status='processing' and embedding is null and error_code is null and lease_token is not null and lease_expires_at is not null)
+    or (status='succeeded' and embedding is not null and error_code is null and lease_token is null and lease_expires_at is null)
+    or (status='failed' and embedding is null and error_code is not null and lease_token is null and lease_expires_at is null)
+  )`
+- `check (embedding is null or abs(1.0 + (embedding OPERATOR(extensions.<#>) embedding)) <= 0.001)`
+
 ### `tracks`
 
 RLS enabled · defined in `00000000000000_baseline_schema.sql`
@@ -1596,6 +1658,7 @@ RLS enabled · defined in `00000000000000_baseline_schema.sql`
 - `trg_tracks_stamp_created_at` — before insert (`20261105000000_server_time_on_writes.sql`)
 - `trg_tracks_keep_created_at` — before update of created_at (`20261105000000_server_time_on_writes.sql`)
 - `trg_tracks_keep_transcode_ledger` — before insert or update (`20261115000000_tracks_transcode_renditions.sql`)
+- `trg_rec_takedown` — after update of taken_down_at (`20261227000000_recommendation_audio_pilot.sql`)
 
 ### `transcode_dispatch_state`
 
@@ -1725,6 +1788,8 @@ same row-level security policies that gate ordinary reads.
 | `trg_posts_stamp_created_at` | `posts` | before insert | `20261105000000_server_time_on_writes.sql` |
 | `trg_posts_keep_created_at` | `posts` | before update of created_at | `20261105000000_server_time_on_writes.sql` |
 | `trg_posts_transcode_dispatch` | `posts` | after insert | `20261117000000_transcode_dispatch_on_upload.sql` |
+| `trg_rec_unpublish` | `posts` | after delete or update of kind,track_id,author_id | `20261227000000_recommendation_audio_pilot.sql` |
+| `trg_posts_rec_dispatch` | `posts` | after insert | `20261228000000_rec_production_readiness.sql` |
 | `trg_profile_badges_no_orphan_revoke` | `profile_badges` | before update | `20260920000000_badge_slot_reclaim_split.sql` |
 | `trg_profile_badges_no_orphan_delete` | `profile_badges` | before delete | `20260920000000_badge_slot_reclaim_split.sql` |
 | `trg_profile_badges_no_truncate` | `profile_badges` | before truncate | `20260920000000_badge_slot_reclaim_split.sql` |
@@ -1750,6 +1815,7 @@ same row-level security policies that gate ordinary reads.
 | `trg_tracks_stamp_created_at` | `tracks` | before insert | `20261105000000_server_time_on_writes.sql` |
 | `trg_tracks_keep_created_at` | `tracks` | before update of created_at | `20261105000000_server_time_on_writes.sql` |
 | `trg_tracks_keep_transcode_ledger` | `tracks` | before insert or update | `20261115000000_tracks_transcode_renditions.sql` |
+| `trg_rec_takedown` | `tracks` | after update of taken_down_at | `20261227000000_recommendation_audio_pilot.sql` |
 
 ## Related
 

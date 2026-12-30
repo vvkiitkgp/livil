@@ -115,6 +115,16 @@ jobs:
           deno test --no-config \
             supabase/functions/chat-media/index.test.ts
 
+      - name: recommendations tests
+        run: |
+          deno test --no-config \
+            supabase/functions/recommendations/index.test.ts
+
+      - name: process-track tests
+        run: |
+          deno test --no-config \
+            supabase/functions/process-track/index.test.ts
+
       # The LIVE check. Gated OFF for pull_request so the account-level PAT is never exposed to
       # PR-branch-controlled code — see the SECURITY note on the triggers above.
       # The token is a Supabase personal access token (account-level), NOT a project API key.
