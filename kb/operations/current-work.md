@@ -1,0 +1,86 @@
+---
+tier: 3
+owner: chief-architect
+consumers: [ALL]
+last_verified: 2026-12-30
+verify_every: 14d
+verified_by: manual
+visibility: public
+supersedes: []
+related_adrs: [ADR-0004, ADR-0038]
+---
+
+# Current work
+
+What is in progress, who is doing it, and what must happen next. Read it when the owner mentions Susanth,
+recommendations, LT1, feature flags, or "where are we?".
+
+**This page goes stale. Check the live state before relying on it:** open pull requests, `origin/main`, and the
+contributor's branch. If they disagree with this page, they win: fix the page in your next pull request. Update it
+whenever a step below completes, and delete an item once it is finished.
+
+## 1. Audio recommendations — in review, not in production
+
+Finds songs that sound alike. Each published song gets an embedding (a list of 522 numbers, model `clap-probe-v1`),
+and similar songs are the ones with the closest numbers.
+
+**Who:** Susanth builds the engine. Livil decides when to ask for recommendations and how to show them. The owner alone
+applies migrations, deploys functions to production and merges.
+
+**Where the code is:** branch `reco/audio-pilot` on Susanth's fork, `KrishnaSusanth/livil`. Backend only: migrations,
+the edge functions `recommendations` and `process-track`, and tests. **No app or web screen calls it yet.**
+
+**How it works**
+
+1. A new `posts` row with `kind = 'upload'` fires a trigger, which calls `process-track`. A scheduled job catches misses.
+2. `process-track` obeys `EMBEDDING_MODE`: `off` (default), `offline` or `azure`. In `azure` it sends a short-lived
+   audio link to a CLAP container and stores the result in `track_embeddings`.
+3. `recommendations` needs a signed-in user. It asks the database for the closest songs, then re-reads those tracks and
+   posts **as that user**, so blocked, hidden and taken-down songs never appear.
+4. Deleting or taking down a song removes its embedding.
+
+| Side | State on 2026-12-30 |
+|---|---|
+| LT1 | Applied and deployed by Susanth. `LIVIL_RECOMMENDATIONS_ENABLED=1` set by the owner. 12 songs embedded, all from one album |
+| Production | Nothing applied, nothing deployed |
+
+**Reviewed on 2026-12-29** (commit `d3cec58`) by security, data and code reviewers. Access control is sound. Susanth has
+the full list.
+
+*Before merge*
+
+- `rec_drop_unpublished_embedding()` must stop locking the track: a delete and a repost can deadlock, even with
+  recommendations off. **Do not apply these migrations to production until this is fixed.**
+- Regenerate the knowledge base, and run both functions' Deno tests in `edge-function-parity.yml`.
+
+*Before switch-on in production*
+
+- Retry temporary failures, finish the work in the background, and log every failure.
+- Stop the catch-up job repeating the same songs in `off` and `offline`.
+- Keep a stuck lock from failing an upload.
+- Cap runs per uploader, and check the real file size.
+- Record that `process-track` deploys with `--no-verify-jwt`.
+- The Azure container moves to an account Livil owns, keeps no audio, and is named in the privacy policy. **No real
+  user's song goes to it before then.**
+- Listen to matches from 30–50 varied songs.
+- Build the app screen, behind a feature flag.
+
+*Later:* faster eligibility checks before thousands of songs, browser access, and video posts (audio only for now).
+
+**Going live, in one sitting:** the owner applies every `rec` migration to production in order, merges, and the parity
+check goes green. Everything stays off. Edge functions and switch-on come later.
+
+## 2. Working with an outside contributor
+
+- **Never add Susanth as a repository collaborator.** On a personal repository that is full write access, and workflows
+  here can read production secrets. Work comes from the fork.
+- Only collaborators can open pull requests here, so the owner opens them from the fork's branch. Later pushes update them.
+- Susanth is a Developer in the Supabase organisation that holds LT1, and has no production access. Secrets on LT1 are
+  set by the owner.
+- On LT1, the `reco` schema is Susanth's to change freely. `public` changes only through migration files.
+- Review the pushed commit, not the message describing it. The first hand-over described code that was not on the branch.
+
+## 3. Feature flags — live, unused
+
+The system is in production and on `main` (pull request 372). No feature uses it yet; recommendations will be the first.
+How: [environments.md](../standards/environments.md). Tell App Review about any feature that ships switched off.

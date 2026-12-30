@@ -2,7 +2,7 @@
 tier: 1
 owner: chief-architect
 consumers: [DS, CA]
-last_verified: 2026-12-24
+last_verified: 2026-12-30
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,16 +16,16 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-91 document(s) under `kb/`.
+92 document(s) under `kb/`.
 
 ## Health
 
 | Metric | Count |
 |---|---:|
-| Documents | 91 |
+| Documents | 92 |
 | Drift-proof (tier 1 + 4) | 57 |
-| Hand-maintained (tier 3 + 5) | 27 |
-| Past freshness SLA | 21 |
+| Hand-maintained (tier 3 + 5) | 28 |
+| Past freshness SLA | 22 |
 | Private-content stubs | 6 |
 
 Tiers 1 and 4 cannot drift by construction — the first is regenerated, the second is never
@@ -47,6 +47,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | `architecture/realtime.md` | principal-realtime | 2026-07-21 | 90d |
 | `debt/proposals/0005-restore-the-messages-write-boundary.md` | chief-architect | 2026-07-29 | 30d |
 | `debt/register.md` | chief-architect | 2026-07-21 | 30d |
+| `operations/deployment.md` | principal-platform | 2026-09-30 | 90d |
 | `operations/infrastructure.md` | principal-platform | 2026-07-21 | 90d |
 | `operations/play-production-checklist.md` | principal-platform | 2026-08-14 | 90d |
 | `operations/scaling-assumptions.md` | principal-data | 2026-07-21 | 90d |
@@ -62,7 +63,7 @@ content, so the hand-maintained count is the number worth keeping small.
 
 | Document | Owner | Consumers | Verified | SLA |
 |---|---|---|---|---|
-| `ai-org/knowledge-map.md` | chief-architect | DS, CA | 2026-12-24 | 9999d |
+| `ai-org/knowledge-map.md` | chief-architect | DS, CA | 2026-12-30 | 9999d |
 | `architecture/data-model.md` | principal-data | P-DA, BE, QA, DC | 2026-12-24 | 9999d |
 | `architecture/inventory.md` | principal-client | ALL | 2026-12-24 | 9999d |
 | `architecture/rpc-reference.md` 🔒 | principal-data | P-DA, P-SE, SR, BE | 2026-12-24 | 9999d |
@@ -99,7 +100,8 @@ content, so the hand-maintained count is the number worth keeping small.
 | `architecture/realtime.md` ⚠️ | principal-realtime | P-RT, BE, P-DA, QA | 2026-07-21 | 90d |
 | `glossary.md` | chief-architect | ALL | 2026-07-20 | 180d |
 | `INDEX.md` ⚠️ | chief-architect | ALL | 2026-07-20 | 90d |
-| `operations/deployment.md` | principal-platform | DO, P-PF | 2026-09-30 | 90d |
+| `operations/current-work.md` | chief-architect | ALL | 2026-12-30 | 14d |
+| `operations/deployment.md` ⚠️ | principal-platform | DO, P-PF | 2026-09-30 | 90d |
 | `operations/infrastructure.md` ⚠️ | principal-platform | P-PF, DO, P-DA | 2026-07-21 | 90d |
 | `operations/play-production-checklist.md` ⚠️ | principal-platform | DO, P-PF | 2026-08-14 | 90d |
 | `operations/runbooks/disable-autonomy.md` | chief-architect | ALL, human | 2026-07-21 | 180d |
@@ -178,7 +180,7 @@ content, so the hand-maintained count is the number worth keeping small.
 
 | Owner | Documents |
 |---|---:|
-| chief-architect | 46 |
+| chief-architect | 47 |
 | human | 1 |
 | principal-client | 10 |
 | principal-data | 10 |

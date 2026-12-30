@@ -28,6 +28,7 @@ Status: ✅ available · ⏳ planned (wave) · ✍️ awaiting human author · �
 |------|------|
 | [ENGINEERING_CONSTITUTION.md](ai-org/ENGINEERING_CONSTITUTION.md) ✅ | Always. Values, decision-making, when to refuse. |
 | [architecture/overview.md](architecture/overview.md) ✅ | Always. What this system is, and which domain owns what. |
+| [operations/current-work.md](operations/current-work.md) ✅ | What is in progress now: recommendations (Susanth), LT1, feature flags, and the next step of each. |
 | [glossary.md](glossary.md) ✅ | When a Livil term is unfamiliar or means something unusual. |
 
 ### The knowledge base itself

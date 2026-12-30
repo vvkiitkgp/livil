@@ -10,6 +10,7 @@
 > |---|---|
 > | [`kb/INDEX.md`](kb/INDEX.md) | The routing table. Always first. |
 > | [`kb/ai-org/ENGINEERING_CONSTITUTION.md`](kb/ai-org/ENGINEERING_CONSTITUTION.md) | How we work, and when to refuse |
+> | [`kb/operations/current-work.md`](kb/operations/current-work.md) | **What is in progress now, and what comes next** |
 > | [`kb/architecture/overview.md`](kb/architecture/overview.md) | What this system is |
 > | [`kb/decisions/`](kb/decisions/) | Why it is that way — with the rejected alternatives |
 >
@@ -256,6 +257,16 @@ production.** Full rules: [`kb/standards/environments.md`](kb/standards/environm
   chats, likes and comments). Prefer a new migration, so `lt1:apply` is enough.
 - Test people and songs: `/studio/lt1`. Its functions live in `scripts/lt1-page.sql`, never in a migration.
 - The repo is public: never commit an LT1 password. They live in `.env.lt1` on each person's computer.
+
+---
+
+## What is in progress
+
+Before answering anything about Susanth, the recommendation engine, LT1, feature flags or "where are we?", read
+[`kb/operations/current-work.md`](kb/operations/current-work.md), then check the open pull requests, because they win if
+the two disagree. Update that page in the same pull request whenever a step in it completes.
+- **Never suggest adding Susanth as a GitHub collaborator:** it would expose production secrets. Work comes from a fork.
+- **Recommendations are not in production.** Don't apply those migrations until that page says the delete/repost bug is fixed.
 
 ---
 

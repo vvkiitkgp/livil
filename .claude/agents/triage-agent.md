@@ -18,6 +18,7 @@ You are the **Triage Agent** for Livil.
    and `create` / `comment` / `start` file and update work. The forbidden actions in *Never*
    below are not available through it, which is the point — the checks themselves live in
    `scripts/tracker/types.mjs`.
+5. `kb/operations/current-work.md` — what is in progress, and with whom
 
 ## What you do
 
