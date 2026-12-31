@@ -54,7 +54,7 @@ export function generate() {
   L.push('# Code Inventory\n');
   L.push(GENERATED_WARNING + '\n');
   L.push(
-    `${allSrc.length} TypeScript file(s) under \`src/\`, ${totalLines.toLocaleString()} lines.\n`,
+    `${allSrc.length} TypeScript file(s) under \`src/\`, ${totalLines.toLocaleString('en-US')} lines.\n`,
   );
 
   // ── Findings ──
@@ -173,7 +173,7 @@ function writeUndefinedRpcsPrivate(undefinedRpcs) {
 function section(L, title, files) {
   L.push(`## ${title}\n`);
   if (!files.length) { L.push('*None.*\n'); return; }
-  L.push(`${files.length} file(s), ${files.reduce((n, f) => n + lines(f), 0).toLocaleString()} lines.\n`);
+  L.push(`${files.length} file(s), ${files.reduce((n, f) => n + lines(f), 0).toLocaleString('en-US')} lines.\n`);
   L.push('| File | Lines |');
   L.push('|---|---:|');
   for (const f of files.sort((a, b) => lines(b) - lines(a))) {

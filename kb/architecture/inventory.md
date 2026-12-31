@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-client
 consumers: [ALL]
-last_verified: 2026-12-30
+last_verified: 2026-12-31
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-614 TypeScript file(s) under `src/`, 1,21,761 lines.
+614 TypeScript file(s) under `src/`, 121,761 lines.
 
 ## Size hotspots
 
