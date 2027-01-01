@@ -6,6 +6,9 @@
  * A test fails if one of the two is missing. Two weeks after a feature is on for everyone,
  * remove its key here and its checks, but leave the row: installed apps still ask.
  */
-export const FEATURES = [] as const satisfies readonly string[];
+export const FEATURES = [
+  /** The sideways "People you may know" row in Home and Search. */
+  'people_row',
+] as const satisfies readonly string[];
 
 export type Feature = (typeof FEATURES)[number];

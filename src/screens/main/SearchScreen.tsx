@@ -46,6 +46,10 @@ import {
   SPOTIFY_SEARCH_BUSY, artistLine, rememberSpotifyTrack, searchSpotifyOrFail, useSpotifyAvailability, type SpotifyTrack,
 } from '../../services/spotify';
 import { useOpenInSpotify } from '../../hooks/useOpenInSpotify';
+import { usePeopleCards, type PeopleRow } from '../../hooks/usePeopleCards';
+import { PEOPLE_ROW_MAX } from '../../utils/peopleRow';
+import { useFeature } from '../../services/featureFlags';
+import PeopleYouMayKnowRow from '../../components/PeopleYouMayKnowRow';
 import { useRunAfterDismiss } from '../../hooks/useRunAfterDismiss';
 
 const FALLBACK_ACCENTS: [string, string][] = [
@@ -74,7 +78,8 @@ const SPOTIFY_DEBOUNCE_MS = 450;
  */
 type ListItem =
   | (SearchResult & { note?: string; dismissible?: boolean })
-  | { kind: 'heading'; id: string; title: string };
+  | { kind: 'heading'; id: string; title: string }
+  | { kind: 'people'; id: string; row: PeopleRow };
 
 /** Why a person is suggested. A count only — the server never says which friends. */
 const mutualFriendsNote = (n: number) => `${n} mutual ${n === 1 ? 'friend' : 'friends'}`;
@@ -199,6 +204,10 @@ export default function SearchScreen() {
   const [discover, setDiscover] = useState<DiscoverPeople & { newSongs: FeedPost[] }>(
     { friends: [], people: [], artists: [], newSongs: [] },
   );
+  /** The sideways row; without it, the older vertical list of the same people. */
+  const peopleOn = useFeature('people_row');
+  const people = usePeopleCards(peopleOn ? discover : null);
+  const peopleLimit = peopleOn ? PEOPLE_ROW_MAX : DISCOVER_PEOPLE;
   /** `recentOpens`, re-read so anything deleted or now hidden drops out; stored order. */
   const [recentItems, setRecentItems] = useState<SearchResult[]>([]);
   /** Distinct-people-who-opened-it, by entity id. Feeds the ranking; empty is simply zero. */
@@ -318,13 +327,13 @@ export default function SearchScreen() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetchDiscoverPeople(DISCOVER_PEOPLE),
+      fetchDiscoverPeople(peopleLimit),
       listNewestUploads(DISCOVER_SONGS).catch(() => [] as FeedPost[]),
-    ]).then(([people, newSongs]) => {
-      if (!cancelled) { setDiscover({ ...people, newSongs }); }
+    ]).then(([found, newSongs]) => {
+      if (!cancelled) { setDiscover({ ...found, newSongs }); }
     });
     return () => { cancelled = true; };
-  }, [replayKey]);
+  }, [replayKey, peopleLimit]);
 
   useEffect(() => {
     if (recentOpens.length === 0) {
@@ -373,7 +382,9 @@ export default function SearchScreen() {
     // Mutual friends first; the 'people' fallback (shared taste, then fans) fills the rest,
     // so someone with no friends yet still gets suggestions. The server never puts one
     // person in both lists.
-    section('friends', 'People you may know', [
+    section('friends', 'People you may know', peopleOn ? (
+      people.cards.length > 0 ? [{ kind: 'people', id: 'people-row', row: people }] : []
+    ) : [
       ...discover.friends.map(profile => ({
         kind: 'user' as const, id: `friends:${profile.id}`, profile,
         note: mutualFriendsNote(profile.mutualCount),
@@ -386,7 +397,7 @@ export default function SearchScreen() {
       })),
     ].slice(0, DISCOVER_PEOPLE));
     section('artists', 'Suggested artists',
-      discover.artists.map(profile => ({
+      discover.artists.slice(0, DISCOVER_PEOPLE).map(profile => ({
         kind: 'user' as const, id: `artists:${profile.id}`, profile,
         note: friendFansNote(profile.mutualCount),
         dismissible: true,
@@ -394,7 +405,7 @@ export default function SearchScreen() {
     section('songs', 'New songs',
       discover.newSongs.map(post => ({ kind: 'track' as const, id: `songs:${post.id}`, post })));
     return out;
-  }, [recentItems, discover]);
+  }, [recentItems, discover, peopleOn, people]);
 
   const results = useMemo(
     () => rankSearchResults({ posts, profiles, albums, query: resultsQuery, taps }),
@@ -550,18 +561,35 @@ export default function SearchScreen() {
       ...d, friends: without(d.friends), people: without(d.people), artists: without(d.artists),
     }));
     await dismissSuggestionOnServer(userId);
-    const fresh = await fetchDiscoverPeople(DISCOVER_PEOPLE);
+    const fresh = await fetchDiscoverPeople(peopleLimit);
     // Filtered again in case the write failed: a dismissed account must not reappear in the
     // same visit even if the server never heard about it.
     setDiscover(d => (from === 'artists'
       ? { ...d, artists: without(fresh.artists) }
       : { ...d, friends: without(fresh.friends), people: without(fresh.people) }));
-  }, []);
+  }, [peopleLimit]);
+
+  const openPerson = useCallback((userId: string) => {
+    onResultOpened('profile', userId);
+    navigation.navigate('UserProfile', { userId });
+  }, [navigation, onResultOpened]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: ListItem; index: number }) => {
       if (item.kind === 'heading') {
         return <Text style={[styles.recentHeading, styles.sectionHeading]}>{item.title}</Text>;
+      }
+
+      if (item.kind === 'people') {
+        return (
+          <View style={styles.peopleRow}>
+            <PeopleYouMayKnowRow
+              row={item.row}
+              onOpenProfile={openPerson}
+              inset={20}
+            />
+          </View>
+        );
       }
 
       if (item.kind === 'track') {
@@ -665,7 +693,7 @@ export default function SearchScreen() {
         </Pressable>
       );
     },
-    [navigation, nowPlaying?.postId, playTrack, onResultOpened, rememberOpen, dismissSuggestion],
+    [navigation, nowPlaying?.postId, playTrack, onResultOpened, rememberOpen, dismissSuggestion, openPerson],
   );
 
   const trimmedQuery = query.trim();
@@ -1001,6 +1029,8 @@ const styles = StyleSheet.create({
   // Inside the list now, whose content already has 12 of horizontal padding: 8 more keeps
   // the pills on the same 20 inset as the header above.
   recentWrap: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 4 },
+  /** Undoes the list's own 12 of padding: the cards slide out to the screen's edges. */
+  peopleRow: { marginHorizontal: -12 },
   dismissButton: { paddingLeft: 10, paddingVertical: 6 },
   sectionHeading: { paddingHorizontal: 8, paddingTop: 20, paddingBottom: 6 },
   spotifyHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

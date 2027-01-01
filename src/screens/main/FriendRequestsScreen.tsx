@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { COLORS } from '../../theme/colors';
 import UsernameBadges from '../../components/UsernameBadges';
 import { useRelationships } from '../../contexts/RelationshipContext';
@@ -21,11 +22,13 @@ import { Icon } from '../../components/Icon';
 import { FLOATING_PLAYER_HEIGHT } from '../../components/FloatingPlayer';
 import FeedEndMessage from '../../components/FeedEndMessage';
 import { Button } from '../../components/Button';
+import { useOpenProfile } from '../../hooks/useOpenProfile';
 
 export default function FriendRequestsScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const rel = useRelationships();
+  const openProfile = useOpenProfile();
   const [items, setItems] = useState<IncomingFriendRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
@@ -41,7 +44,9 @@ export default function FriendRequestsScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  // On focus, not once: a request can be answered on the profile opened from here, and it must
+  // be gone on the way back.
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const setBusy = (userId: string, busy: boolean) => {
     setBusyIds(prev => {
@@ -76,24 +81,32 @@ export default function FriendRequestsScreen() {
     const name = item.displayName || item.username || 'Unknown';
     return (
       <View style={styles.row}>
-        {item.avatarUrl ? (
-          <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Text style={styles.avatarInitial}>
-              {(name[0] ?? '?').toUpperCase()}
+        {/* Beside the buttons, not around them, so a screen reader reaches all three. */}
+        <Pressable
+          style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+          onPress={() => openProfile(item.otherUserId)}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${name}'s profile`}
+        >
+          {item.avatarUrl ? (
+            <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <Text style={styles.avatarInitial}>
+                {(name[0] ?? '?').toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View style={styles.body}>
+            <View style={styles.nameLine}>
+              <Text style={[styles.name, styles.nameFlex]} numberOfLines={1}>{name}</Text>
+              <UsernameBadges userId={item.otherUserId} size={15} />
+            </View>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              @{item.username} · wants to be friends
             </Text>
           </View>
-        )}
-        <View style={styles.body}>
-          <View style={styles.nameLine}>
-            <Text style={[styles.name, styles.nameFlex]} numberOfLines={1}>{name}</Text>
-            <UsernameBadges userId={item.otherUserId} size={15} />
-          </View>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            @{item.username} · wants to be friends
-          </Text>
-        </View>
+        </Pressable>
         <View style={styles.actions}>
           <Button
             label="Accept"
@@ -113,7 +126,7 @@ export default function FriendRequestsScreen() {
         </View>
       </View>
     );
-  }, [busyIds, handleAccept, handleDecline]);
+  }, [busyIds, handleAccept, handleDecline, openProfile]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -194,6 +207,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 12,
   },
+  person: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.7 },
   avatar: { width: 48, height: 48, borderRadius: 24 },
   avatarPlaceholder: {
     width: 48, height: 48, borderRadius: 24,

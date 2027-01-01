@@ -76,7 +76,9 @@ production until that list is done.**
 - On LT1, the `reco` schema is Susanth's to change freely. `public` changes only through migration files.
 - Review the pushed commit, not the message describing it. The first hand-over described code that was not on the branch.
 
-## 3. Feature flags — live, unused
+## 3. Feature flags — live, first feature built
 
-The system is in production and on `main` (pull request 372). No feature uses it yet; recommendations will be the first.
+The system is in production and on `main` (pull request 372). Its first feature is `people_row`: a sideways "People you
+may know" row in Home (For you, after the 4th post) and Search. Its migration, `20270101000000_people_row_flag.sql`, only
+adds the switched-off row. Tested on LT1. **Next:** apply to production, and switch on once its app release is live.
 How: [environments.md](../standards/environments.md). Tell App Review about any feature that ships switched off.
