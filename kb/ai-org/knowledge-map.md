@@ -2,7 +2,7 @@
 tier: 1
 owner: chief-architect
 consumers: [DS, CA]
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -63,7 +63,7 @@ content, so the hand-maintained count is the number worth keeping small.
 
 | Document | Owner | Consumers | Verified | SLA |
 |---|---|---|---|---|
-| `ai-org/knowledge-map.md` | chief-architect | DS, CA | 2026-12-31 | 9999d |
+| `ai-org/knowledge-map.md` | chief-architect | DS, CA | 2027-01-01 | 9999d |
 | `architecture/data-model.md` | principal-data | P-DA, BE, QA, DC | 2026-12-30 | 9999d |
 | `architecture/inventory.md` | principal-client | ALL | 2026-12-31 | 9999d |
 | `architecture/rpc-reference.md` 🔒 | principal-data | P-DA, P-SE, SR, BE | 2026-12-31 | 9999d |
@@ -100,7 +100,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | `architecture/realtime.md` ⚠️ | principal-realtime | P-RT, BE, P-DA, QA | 2026-07-21 | 90d |
 | `glossary.md` | chief-architect | ALL | 2026-07-20 | 180d |
 | `INDEX.md` ⚠️ | chief-architect | ALL | 2026-07-20 | 90d |
-| `operations/current-work.md` | chief-architect | ALL | 2026-12-30 | 14d |
+| `operations/current-work.md` | chief-architect | ALL | 2027-01-01 | 14d |
 | `operations/deployment.md` ⚠️ | principal-platform | DO, P-PF | 2026-09-30 | 90d |
 | `operations/infrastructure.md` ⚠️ | principal-platform | P-PF, DO, P-DA | 2026-07-21 | 90d |
 | `operations/play-production-checklist.md` ⚠️ | principal-platform | DO, P-PF | 2026-08-14 | 90d |

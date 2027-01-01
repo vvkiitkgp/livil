@@ -266,7 +266,7 @@ Before answering anything about Susanth, the recommendation engine, LT1, feature
 [`kb/operations/current-work.md`](kb/operations/current-work.md), then check the open pull requests, because they win if
 the two disagree. Update that page in the same pull request whenever a step in it completes.
 - **Never suggest adding Susanth as a GitHub collaborator:** it would expose production secrets. Work comes from a fork.
-- **Recommendations are not in production.** Don't apply those migrations until that page says the delete/repost bug is fixed.
+- **Recommendations are in production but switched off.** Don't switch them on or deploy their functions until that page's switch-on list is done.
 
 ---
 
