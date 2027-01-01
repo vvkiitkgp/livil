@@ -62,6 +62,7 @@ one lands unchallenged.
 | Never nest `<Icon>` inside `<Text>` | It is an SVG, not inline text — wrap in a `View` row | `ADVISORY` |
 | Never `Alert.alert` | The OS dialog breaks the dark theme | `ADVISORY` — currently **0 violations** |
 | Bottom sheets use `SheetModal` (`SheetSurface` inline); never a hand-rolled `Modal` + backdrop + grabber | Each sheet used to copy its own: none could be dragged, and every height differed. One component gives every sheet half → tall → drag-to-close (or `fit` for short menus) | `ADVISORY` — exceptions by choice: `SpotifyTrackSheet`, and the profile ⋯ drop-down (not a sheet) |
+| A person's photo or name opens their profile (`useOpenProfile`), with the row's buttons beside the pressable, not inside it | You cannot decide about someone you cannot look at; nested buttons are unreachable to VoiceOver | `ADVISORY` — exceptions: pickers, and preview cards that open the full list |
 | Use `createNativeStackNavigator` | The JS stack has touch and gesture problems on Android 15 | `ADVISORY` — currently **0 violations** |
 | Import `COLORS`; never hard-code a colour | One palette source | `ADVISORY` — **widely violated**, see [design-system.md](design-system.md) |
 

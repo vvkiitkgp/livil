@@ -37,6 +37,7 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNavigati
 jest.mock('../../../components/Icon', () => ({ Icon: () => null }));
 jest.mock('../../../components/SpotifyLogo', () => ({ SpotifyLogo: () => null }));
 jest.mock('../../../components/SpotifyTrackSheet', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../../components/AddUserSheet', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../components/AddBadge', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../components/UsernameBadges', () => ({ __esModule: true, default: () => null }));
 // Only the height is imported; the real module would pull in the whole player.
@@ -54,10 +55,19 @@ jest.mock('../../../services/albums', () => ({
   searchAlbums: async () => [],
   fetchAlbumsByIds: async () => [],
 }));
+const mockDiscover = jest.fn();
+const mockDismiss = jest.fn();
 jest.mock('../../../services/searchDiscover', () => ({
-  fetchDiscoverPeople: async () => ({ friends: [], people: [], artists: [] }),
-  dismissSuggestion: async () => {},
+  fetchDiscoverPeople: (...a: unknown[]) => mockDiscover(...a),
+  dismissSuggestion: async (...a: unknown[]) => mockDismiss(...a),
 }));
+let mockPeopleOn = false;
+jest.mock('../../../services/featureFlags', () => ({ useFeature: () => mockPeopleOn }));
+const mockStatus = () => 'none';
+jest.mock('../../../contexts/RelationshipContext', () => ({
+  useRelationships: () => ({ ready: true, status: mockStatus }),
+}));
+jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: () => {} }) }));
 jest.mock('../../../services/searchAnalytics', () => ({
   recordSearchTap: () => {},
   fetchSearchPopularity: async () => ({}),
@@ -158,6 +168,10 @@ beforeEach(() => {
   mockSearchPosts.mockReset();
   mockSearchSpotify.mockReset();
   mockSearchSpotify.mockResolvedValue([]);
+  mockPeopleOn = false;
+  mockDismiss.mockReset();
+  mockDiscover.mockReset();
+  mockDiscover.mockResolvedValue({ friends: [], people: [], artists: [] });
 });
 afterEach(() => { jest.useRealTimers(); });
 
@@ -319,5 +333,31 @@ describe('SearchScreen while a search is loading', () => {
     await advance(300);
     await act(async () => { spotifyNext.resolve([spotifyTrack('s2', 'Midnight City')]); });
     expect(texts(tree)).toEqual(expect.arrayContaining(['Midnight Train', 'Midnight City']));
+  });
+});
+
+describe('SearchScreen "People you may know"', () => {
+  const sam = { id: 'sam', username: 'sam', displayName: 'Sam', avatarUrl: null, mutualCount: 3 };
+  beforeEach(() => { mockDiscover.mockResolvedValue({ friends: [sam], people: [], artists: [] }); });
+
+  it('stays the vertical list while the flag is off', async () => {
+    const tree = await mount();
+    expect(tree.root.findAllByType(FlatList)).toHaveLength(1);
+    expect(mockDiscover).toHaveBeenCalledWith(5);
+    expect(texts(tree)).toContain('People you may know');
+  });
+
+  it('is the sideways row with the flag on, and goes with its heading when emptied', async () => {
+    mockPeopleOn = true;
+    const tree = await mount();
+    const row = tree.root.findAllByType(FlatList).find(l => l.props.horizontal)!;
+    expect(row.props.data).toHaveLength(1);
+    expect(mockDiscover).toHaveBeenCalledWith(15);
+    expect(texts(tree)).toEqual(expect.arrayContaining(['People you may know', 'Sam', '3 mutual friends', 'Add friend']));
+
+    const x = tree.root.findAll(n => n.props.accessibilityLabel === "Don't suggest Sam again" && n.props.onPress)[0]!;
+    await act(async () => { x.props.onPress(); });
+    expect(mockDismiss).toHaveBeenCalledWith('sam');
+    expect(texts(tree)).not.toContain('People you may know');
   });
 });

@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-client
 consumers: [ALL]
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-614 TypeScript file(s) under `src/`, 121,761 lines.
+621 TypeScript file(s) under `src/`, 122,351 lines.
 
 ## Size hotspots
 
@@ -30,16 +30,16 @@ reading alone (Constitution P28).
 | `src/screens/main/UploadScreen.tsx` | 2596 |
 | `src/components/FullScreenPlayer.tsx` | 2493 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
+| `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/components/PostCard.tsx` | 1506 |
 | `src/screens/main/UserProfileScreen.tsx` | 1479 |
 | `src/screens/main/ProfileScreen.tsx` | 1475 |
-| `src/screens/main/HomeScreen.tsx` | 1468 |
 | `src/screens/studio/studioEngine.ts` | 1375 |
 | `src/components/CommentsSheet.tsx` | 1180 |
 | `src/components/WaveformScrubber.tsx` | 1158 |
 | `src/screens/main/JamRoomScreen.tsx` | 1155 |
 | `src/components/FloatingPlayer.tsx` | 1127 |
-| `src/screens/main/SearchScreen.tsx` | 1046 |
+| `src/screens/main/SearchScreen.tsx` | 1076 |
 | `src/screens/main/RepostScreen.tsx` | 1045 |
 | `src/screens/auth/BackstagePassOnboarding.tsx` | 805 |
 | `src/screens/studio/StudioScreen.tsx` | 750 |
@@ -51,7 +51,7 @@ reading alone (Constitution P28).
 | `src/screens/studio/RecordPanel.tsx` | 610 |
 | `src/screens/main/CollaboratorPickerScreen.tsx` | 609 |
 
-> 24 file(s) over the threshold against **40 custom hook(s)** in `src/hooks/`. The ratio of large units to extracted
+> 24 file(s) over the threshold against **42 custom hook(s)** in `src/hooks/`. The ratio of large units to extracted
 > logic is the structural signal here, more than any individual file.
 
 ## RPCs called by the client but not defined in any migration
@@ -110,19 +110,19 @@ case the call fails silently wherever its result is discarded.
 
 ## Screens
 
-80 file(s), 36,852 lines.
+81 file(s), 37,034 lines.
 
 | File | Lines |
 |---|---:|
 | `src/screens/main/ConversationScreen.tsx` | 3253 |
 | `src/screens/main/UploadScreen.tsx` | 2596 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
+| `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/screens/main/UserProfileScreen.tsx` | 1479 |
 | `src/screens/main/ProfileScreen.tsx` | 1475 |
-| `src/screens/main/HomeScreen.tsx` | 1468 |
 | `src/screens/studio/studioEngine.ts` | 1375 |
 | `src/screens/main/JamRoomScreen.tsx` | 1155 |
-| `src/screens/main/SearchScreen.tsx` | 1046 |
+| `src/screens/main/SearchScreen.tsx` | 1076 |
 | `src/screens/main/RepostScreen.tsx` | 1045 |
 | `src/screens/auth/BackstagePassOnboarding.tsx` | 805 |
 | `src/screens/studio/StudioScreen.tsx` | 750 |
@@ -142,10 +142,10 @@ case the call fails silently wherever its result is discarded.
 | `src/screens/main/EditAlbumScreen.tsx` | 403 |
 | `src/screens/studio/TunePanel.tsx` | 399 |
 | `src/screens/auth/SignInScreen.tsx` | 379 |
+| `src/screens/main/__tests__/SearchScreen.test.tsx` | 364 |
 | `src/screens/main/PrivacyDataScreen.tsx` | 359 |
 | `src/screens/main/EditPlaylistScreen.tsx` | 336 |
 | `src/screens/auth/FirstRunGuideScreen.tsx` | 325 |
-| `src/screens/main/__tests__/SearchScreen.test.tsx` | 324 |
 | `src/screens/main/__tests__/PrivacyDataScreen.test.tsx` | 322 |
 | `src/screens/main/NotificationSettingsScreen.tsx` | 299 |
 | `src/screens/main/ProfilePeopleScreen.tsx` | 292 |
@@ -158,13 +158,13 @@ case the call fails silently wherever its result is discarded.
 | `src/screens/main/__tests__/NotificationSettingsScreen.test.tsx` | 269 |
 | `src/screens/main/RecentlyPlayedScreen.tsx` | 261 |
 | `src/screens/main/DeleteAccountScreen.tsx` | 259 |
+| `src/screens/main/FriendRequestsScreen.tsx` | 238 |
 | `src/screens/studio/draftFormat.ts` | 238 |
 | `src/screens/main/CreateAlbumScreen.tsx` | 234 |
 | `src/screens/main/FollowingScreen.tsx` | 231 |
 | `src/screens/auth/ChooseUsernameScreen.tsx` | 227 |
 | `src/screens/main/__tests__/SettingsScreen.test.tsx` | 227 |
 | `src/screens/studio/FinalPanel.tsx` | 226 |
-| `src/screens/main/FriendRequestsScreen.tsx` | 223 |
 | `src/screens/auth/ForgotPasswordScreen.tsx` | 218 |
 | `src/screens/studio/BeatsSheet.tsx` | 210 |
 | `src/screens/main/PostDetailScreen.tsx` | 208 |
@@ -192,12 +192,13 @@ case the call fails silently wherever its result is discarded.
 | `src/screens/studio/timeline.ts` | 74 |
 | `src/screens/studio/TimeRuler.tsx` | 73 |
 | `src/screens/studio/DraftsScreen.tsx` | 62 |
+| `src/screens/main/__tests__/FriendRequestsScreen.test.tsx` | 49 |
 | `src/screens/studio/__tests__/engineToggle.test.ts` | 49 |
 | `src/screens/studio/MagicButton.tsx` | 39 |
 
 ## Components
 
-191 file(s), 36,925 lines.
+193 file(s), 37,153 lines.
 
 | File | Lines |
 |---|---:|
@@ -284,6 +285,7 @@ case the call fails silently wherever its result is discarded.
 | `src/components/ErrorBoundary.tsx` | 154 |
 | `src/components/NotificationNudge.tsx` | 154 |
 | `src/components/TabAvatar.tsx` | 154 |
+| `src/components/PeopleYouMayKnowRow.tsx` | 152 |
 | `src/components/__tests__/AppUpdatePrompt.test.tsx` | 151 |
 | `src/components/__tests__/CommentSongCard.test.tsx` | 151 |
 | `src/components/onboarding/StageLamp.tsx` | 151 |
@@ -342,6 +344,7 @@ case the call fails silently wherever its result is discarded.
 | `src/components/__tests__/shareBadgeParity.test.ts` | 78 |
 | `src/components/EmojiCoverArt.tsx` | 76 |
 | `src/components/JamPillAvatar.tsx` | 76 |
+| `src/components/__tests__/PeopleYouMayKnowRow.test.tsx` | 76 |
 | `src/components/GradientFill.tsx` | 74 |
 | `src/components/SwipeRevealRow.tsx` | 74 |
 | `src/components/FeedEndMessage.tsx` | 73 |
@@ -557,7 +560,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Hooks
 
-40 file(s), 2,588 lines.
+42 file(s), 2,666 lines.
 
 | File | Lines |
 |---|---:|
@@ -593,6 +596,8 @@ case the call fails silently wherever its result is discarded.
 | `src/hooks/__tests__/useNowPlayingCommentsSync.test.tsx` | 45 |
 | `src/hooks/__tests__/useProfileLayout.test.tsx` | 45 |
 | `src/hooks/useOpenPostFlow.ts` | 43 |
+| `src/hooks/usePeopleCards.ts` | 40 |
+| `src/hooks/__tests__/usePeopleCards.test.tsx` | 38 |
 | `src/hooks/useImageAspect.ts` | 37 |
 | `src/hooks/useProfileLayout.ts` | 35 |
 | `src/hooks/useMyDrafts.ts` | 34 |
@@ -604,7 +609,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Utilities
 
-131 file(s), 13,984 lines.
+133 file(s), 14,086 lines.
 
 | File | Lines |
 |---|---:|
@@ -691,6 +696,7 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/__tests__/likeStore.test.ts` | 68 |
 | `src/utils/errorMessages.ts` | 68 |
 | `src/utils/audioFile/wav.ts` | 66 |
+| `src/utils/peopleRow.ts` | 64 |
 | `src/utils/__tests__/mentions.test.ts` | 62 |
 | `src/utils/chatOrder.ts` | 60 |
 | `src/utils/__tests__/recentSearchOpens.test.ts` | 58 |
@@ -712,6 +718,7 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/__tests__/chatCopy.test.ts` | 42 |
 | `src/utils/__tests__/emojiData.test.ts` | 40 |
 | `src/utils/inboxFilter.ts` | 39 |
+| `src/utils/__tests__/peopleRow.test.ts` | 38 |
 | `src/utils/__tests__/friendOrder.test.ts` | 37 |
 | `src/utils/__tests__/retryOnce.test.ts` | 35 |
 | `src/utils/realtimeEpoch.ts` | 34 |

@@ -29,6 +29,7 @@ import { haptics } from '../../utils/haptics';
 import type { AppTabParamList, RootStackParamList } from '../../navigation/types';
 import PostCard from '../../components/PostCard';
 import PostCardSkeleton from '../../components/PostCardSkeleton';
+import PeopleYouMayKnowRow from '../../components/PeopleYouMayKnowRow';
 import FeedEndMessage from '../../components/FeedEndMessage';
 import CommentsSheet from '../../components/CommentsSheet';
 import { Icon } from '../../components/Icon';
@@ -46,6 +47,7 @@ import {
 } from '../../services/posts';
 import { useHomeFeed, type HomeFeedState } from '../../hooks/useHomeFeed';
 import { useNewOnLivilDot } from '../../hooks/useNewOnLivilDot';
+import { usePeopleCards, type PeopleRow } from '../../hooks/usePeopleCards';
 import {
   clampScrollOffset,
   isNearFeedTop,
@@ -53,6 +55,9 @@ import {
   makeInListTabsOpacity,
   pinTop,
 } from '../../utils/homeTabsPin';
+import { insertPeopleRow, PEOPLE_ROW_MAX } from '../../utils/peopleRow';
+import { useFeature } from '../../services/featureFlags';
+import { fetchDiscoverPeople, type DiscoverPeople } from '../../services/searchDiscover';
 import { useSpotifyAvailability } from '../../services/spotify';
 import { useOpenPostFlow } from '../../hooks/useOpenPostFlow';
 import { recordImpression, flushImpressions } from '../../services/feedImpressions';
@@ -80,7 +85,8 @@ type ProfileSnippet = {
 /** FlatList rows — keeps `onViewableItemsMounted` wiring stable across loading ↔ loaded. */
 type FeedListItem =
   | { kind: 'post'; post: FeedPost }
-  | { kind: 'skeleton'; id: string };
+  | { kind: 'skeleton'; id: string }
+  | { kind: 'people'; id: string; row: PeopleRow };
 
 const FEED_PAGE_SIZE = 12;
 /** The fixed top bar's height; the list clears it (iOS inset, Android spacer). */
@@ -639,6 +645,22 @@ export default function HomeScreen() {
     [],
   );
 
+  // ── People you may know (For you only) ──────────────────────────────────────
+  const peopleOn = useFeature('people_row');
+  const [peopleSource, setPeopleSource] = useState<DiscoverPeople | null>(null);
+  const people = usePeopleCards(peopleOn ? peopleSource : null);
+  const peopleShownRef = useRef(false);
+  peopleShownRef.current = people.cards.length > 0;
+  const loadPeople = useCallback(async () => {
+    if (!peopleOn) { return; }
+    const fresh = await fetchDiscoverPeople(PEOPLE_ROW_MAX);
+    // A row arriving late must not push down the post being watched: past the first screen it
+    // waits for the next refresh. Replacing a row already there moves nothing.
+    if (!peopleShownRef.current && lastScrollYRef.current.for_you > viewportHRef.current) { return; }
+    setPeopleSource(fresh);
+  }, [peopleOn]);
+  useEffect(() => { void loadPeople(); }, [loadPeople]);
+
   // ── The New on Livil dot ────────────────────────────────────────────────────
   // Means "an upload newer than your New on Livil list": the list only reloads when the
   // viewer pulls to refresh (owner decision), so the dot stays until they do.
@@ -736,6 +758,7 @@ export default function HomeScreen() {
         void f.appendFeedPage('initial');
       }
     }
+    if (!peopleShownRef.current) { void loadPeople(); }
   });
 
   // Tapping Home while already on it, or tapping the logo, takes the feed on screen back to
@@ -975,6 +998,7 @@ export default function HomeScreen() {
           }
         })(),
         feedRef.current.appendFeedPage('refresh'),
+        tabRef.current === 'for_you' ? loadPeople() : Promise.resolve(),
         // Pulling New on Livil is what brings the newest uploads in: that clears the dot.
         tabRef.current === 'new_on_livil' ? Promise.resolve(markNewOnLivilSeen()) : refreshNewDot(),
       ]);
@@ -984,22 +1008,46 @@ export default function HomeScreen() {
       setRefreshing(false);
       showTopBar();
     }
-  }, [hideTopBar, showTopBar, setStories, refreshNewDot, markNewOnLivilSeen, clearCommentDeltas]);
+  }, [hideTopBar, showTopBar, setStories, refreshNewDot, markNewOnLivilSeen, clearCommentDeltas, loadPeople]);
 
   const handleEndReached = useCallback((which: HomeFeedTab) => {
     const f = feedsRef.current[which];
     if (!f.loadingInitialRef.current) { void f.appendFeedPage('end'); }
   }, []);
 
-  const forYouRows = useFeedRows(forYou, deletedIds);
+  const forYouPosts = useFeedRows(forYou, deletedIds);
+  // A second memo, so a change in the row keeps the post items (and their cards) as they are.
+  const forYouRows = useMemo(
+    () => insertPeopleRow<FeedListItem>(
+      forYouPosts,
+      people.cards.length > 0 && !forYou.loadingInitial
+        ? { kind: 'people', id: 'people-row', row: people }
+        : null,
+    ),
+    [forYouPosts, people, forYou.loadingInitial],
+  );
   const newOnLivilRows = useFeedRows(newOnLivil, deletedIds);
   const forYouFooter = useFeedFooter(forYou);
   const newOnLivilFooter = useFeedFooter(newOnLivil);
+
+  const openPerson = useCallback((userId: string) => {
+    navigation.navigate('UserProfile', { userId });
+  }, [navigation]);
 
   const renderFeedItem = useCallback(
     ({ item }: { item: FeedListItem }) => {
       if (item.kind === 'skeleton') {
         return <PostCardSkeleton />;
+      }
+      if (item.kind === 'people') {
+        return (
+          <PeopleYouMayKnowRow
+            title="People you may know"
+            row={item.row}
+            onOpenProfile={openPerson}
+            inset={16}
+          />
+        );
       }
       return (
         <PostCard
@@ -1009,7 +1057,7 @@ export default function HomeScreen() {
         />
       );
     },
-    [comments, handlePostDeleted],
+    [comments, handlePostDeleted, openPerson],
   );
 
   const feedKeyExtractor = useCallback((item: FeedListItem) => {
