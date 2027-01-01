@@ -2,7 +2,7 @@
 tier: 3
 owner: chief-architect
 consumers: [ALL]
-last_verified: 2026-12-30
+last_verified: 2027-01-01
 verify_every: 14d
 verified_by: manual
 visibility: public
@@ -19,7 +19,7 @@ recommendations, LT1, feature flags, or "where are we?".
 contributor's branch. If they disagree with this page, they win: fix the page in your next pull request. Update it
 whenever a step below completes, and delete an item once it is finished.
 
-## 1. Audio recommendations — in review, not in production
+## 1. Audio recommendations — database in production, switched off
 
 Finds songs that sound alike. Each published song gets an embedding (a list of 522 numbers, model `clap-probe-v1`),
 and similar songs are the ones with the closest numbers.
@@ -27,8 +27,9 @@ and similar songs are the ones with the closest numbers.
 **Who:** Susanth builds the engine. Livil decides when to ask for recommendations and how to show them. The owner alone
 applies migrations, deploys functions to production and merges.
 
-**Where the code is:** branch `reco/audio-pilot` on Susanth's fork, `KrishnaSusanth/livil`. Backend only: migrations,
-the edge functions `recommendations` and `process-track`, and tests. **No app or web screen calls it yet.**
+**Where the code is:** on `main` (pull request 374). Backend only: migrations, the edge functions `recommendations` and
+`process-track`, and tests. **No app or web screen calls it yet.** The next round is due on branch `reco/switch-on` of
+Susanth's fork, `KrishnaSusanth/livil`.
 
 **How it works**
 
@@ -39,19 +40,13 @@ the edge functions `recommendations` and `process-track`, and tests. **No app or
    posts **as that user**, so blocked, hidden and taken-down songs never appear.
 4. Deleting or taking down a song removes its embedding.
 
-| Side | State on 2026-12-30 |
+| Side | State on 2027-01-01 |
 |---|---|
-| LT1 | Applied and deployed by Susanth. `LIVIL_RECOMMENDATIONS_ENABLED=1` set by the owner. 12 songs embedded, all from one album |
-| Production | Nothing applied, nothing deployed |
+| LT1 | Applied and deployed by Susanth. `LIVIL_RECOMMENDATIONS_ENABLED=1` set by the owner. 12 songs embedded, all from one album; Susanth reports uploading the varied songs, not embedded yet |
+| Production | All four `rec` migrations applied by the owner and checked. `rec_settings.enabled = false`, no embeddings, no ingest key. Edge functions **not deployed** |
 
-**Reviewed on 2026-12-29** (commit `d3cec58`) by security, data and code reviewers. Access control is sound. Susanth has
-the full list.
-
-*Before merge*
-
-- `rec_drop_unpublished_embedding()` must stop locking the track: a delete and a repost can deadlock, even with
-  recommendations off. **Do not apply these migrations to production until this is fixed.**
-- Regenerate the knowledge base, and run both functions' Deno tests in `edge-function-parity.yml`.
+Security, data and code reviewers went through it on 2026-12-29 (`d3cec58`), and the fixes were re-checked at `e5221f6`.
+Susanth has the full list.
 
 *Before switch-on in production*
 
@@ -67,8 +62,9 @@ the full list.
 
 *Later:* faster eligibility checks before thousands of songs, browser access, and video posts (audio only for now).
 
-**Going live, in one sitting:** the owner applies every `rec` migration to production in order, merges, and the parity
-check goes green. Everything stays off. Edge functions and switch-on come later.
+**Next:** Susanth finishes the switch-on list above, with SQL in new migrations only, and runs the listening check.
+Review the pushed commit before the owner applies or deploys anything. **Do not switch it on or deploy the functions to
+production until that list is done.**
 
 ## 2. Working with an outside contributor
 
