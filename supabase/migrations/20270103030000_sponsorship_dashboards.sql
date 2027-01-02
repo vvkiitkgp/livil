@@ -333,9 +333,10 @@ declare
   v_actual text[];
   v_bad text;
 begin
-  select array_agg(p.proname::text order by p.proname) into v_actual from pg_proc p
+  -- The sort is named because databases sort text differently, and that is not a difference in the list.
+  select array_agg(p.proname::text order by p.proname::text collate "C") into v_actual from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname like 'sponsor%' and has_function_privilege('authenticated', p.oid, 'execute');
-  if v_actual is distinct from (select array_agg(x order by x) from unnest(v_expected) x) then
+  if v_actual is distinct from (select array_agg(x order by x collate "C") from unnest(v_expected) x) then
     raise exception 'functions a client may call differ from the list: %', v_actual;
   end if;
   select string_agg(p.proname, ', ') into v_bad from pg_proc p
