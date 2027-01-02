@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { lazyPage } from '../artist/lazyPage';
 import { Avatar } from '../components/Avatar';
 import { useShell } from '../components/AppShell';
 import { StoreBadges } from '../components/StoreBadges';
@@ -21,7 +22,7 @@ import { useLoad } from '../dash/useLoad';
 import { fetchCreatorPosts, fetchCreatorTotals, type CreatorPost } from '../data/creator';
 import { formatDay, formatDuration } from '../format';
 
-const EarnHome = lazy(() => import('../artist/EarnHome').then(m => ({ default: m.EarnHome })));
+const EarnHome = lazyPage(() => import('../artist/EarnHome').then(m => m.EarnHome));
 
 /**
  * How many tracks the upload screen published on its way here, if it sent us. Route state

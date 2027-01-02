@@ -120,6 +120,11 @@
   background: linear-gradient(90deg, #6d28d9, #a855f7);
 }
 
+/* `Cannot earn` broke over two lines. */
+.d-table .d-label {
+  white-space: nowrap;
+}
+
 /* ── Money ──────────────────────────────────────────────────────────────── */
 
 .a-total {

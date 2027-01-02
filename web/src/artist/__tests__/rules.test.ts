@@ -99,6 +99,11 @@ describe('two sponsors, one place', () => {
 });
 
 describe('prices', () => {
+  it('ignores paise instead of reading them as more rupees', () => {
+    expect(parseRupees('300.50')).toBe(30000);
+    expect(parseRupees('1,000')).toBe(100000);
+  });
+
   it('keeps an empty box and a zero apart', () => {
     expect(parseRupees('')).toBeNull();
     expect(parseRupees('0')).toBe(0);

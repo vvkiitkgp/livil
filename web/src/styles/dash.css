@@ -1230,10 +1230,6 @@ body.dash {
   background: var(--raised);
 }
 
-.d-table .d-label {
-  white-space: nowrap;
-}
-
 .d-two-lines small {
   display: block;
   font-size: 13px;

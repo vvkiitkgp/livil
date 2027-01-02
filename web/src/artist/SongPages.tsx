@@ -18,14 +18,14 @@ import {
 } from '../dash/parts';
 import { useLoad } from '../dash/useLoad';
 import { fetchCreatorPosts } from '../data/creator';
-import { errorText } from '../sponsorship/errors';
+import { errorCode, errorText } from '../sponsorship/errors';
 import { rupees } from '../sponsorship/money';
 import { optionName, optionsFor } from '../sponsorship/options';
 import { AdOptionName, Price } from '../sponsorship/parts';
 import type { AdOption } from '../sponsorship/types';
 import { fetchArtistSongs, setPrice, type ArtistSong } from './api';
 import { Dialog, songKind, SponsorMark } from './parts';
-import { itemsIn, parseRupees, rupeesText, statusOf } from './rules';
+import { itemsIn, parseRupees, rupeeDigits, rupeesText, statusOf } from './rules';
 import type { EarnState } from './useEarn';
 import { datesOf, listWords } from './words';
 
@@ -297,13 +297,10 @@ export function SongPage({ earn }: { earn: EarnState }) {
               <b>Reason:</b> {song.stopped_reason}
             </p>
           ) : (
-            <p>
-              You said it was downloaded from the internet. Only your own songs, covers and mixes can
-              earn.
-            </p>
+            <p>Livil took this song down, so it cannot earn.</p>
           )}
           <p className="hint">
-            It stays on Livil and people can still play it. Money from dates that already passed is
+            {song.stopped_reason && 'It stays on Livil and people can still play it. '}Money from dates that already passed is
             yours. Dates that had not passed were refunded to the sponsor.
           </p>
         </Card>
@@ -364,7 +361,12 @@ function Prices({ song: loaded, earn }: { song: ArtistSong; earn: EarnState }) {
             : 'Saved. Sponsors can see this song now.',
       });
     } catch (e) {
-      setResult({ tone: 'bad', text: errorText(e, 'artist') });
+      setResult({ tone: 'bad', text:
+          // The shared words point to a limit, which the server does not tell artists.
+          errorCode(e) === 'bad_price'
+            ? 'That price is too high. Try a lower one.'
+            : errorText(e, 'artist'),
+      });
     } finally {
       setSaving(false);
       setAsking(false);
@@ -412,7 +414,7 @@ function Prices({ song: loaded, earn }: { song: ArtistSong; earn: EarnState }) {
                         disabled={saving}
                         value={draft[o] ?? ''}
                         onChange={e => {
-                          const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                          const digits = rupeeDigits(e.target.value).slice(0, 6);
                           setDraft(d => ({ ...d, [o]: digits === '' ? '' : String(Number(digits)) }));
                           setResult(null);
                         }}

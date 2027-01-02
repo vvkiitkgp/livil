@@ -202,9 +202,12 @@ export function rivalsOf(
 
 // ── Prices ──────────────────────────────────────────────────────────────────
 
+/** Only the digits of whole rupees. Paise go, or "300.50" would read as 30050. */
+export const rupeeDigits = (text: string) => text.replace(/\..*$/s, '').replace(/\D/g, '');
+
 /** Whole rupees as typed. Null is an empty box: the ad is not offered. */
 export function parseRupees(text: string): number | null {
-  const digits = text.replace(/\D/g, '');
+  const digits = rupeeDigits(text);
   return digits === '' ? null : Number(digits) * 100;
 }
 

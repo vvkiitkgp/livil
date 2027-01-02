@@ -17,6 +17,7 @@ import { Ops } from './screens/Ops';
 import { OpsUser } from './screens/OpsUser';
 import { Contact } from './screens/Contact';
 import { Notifications } from './screens/Notifications';
+import { lazyPage } from './artist/lazyPage';
 import { LoadingRows } from './dash/parts';
 import type { Session } from '@supabase/supabase-js';
 
@@ -26,7 +27,7 @@ import { STUDIO_BASE, studioPath } from './basePath';
 const Lt1 = lazy(() => import('./screens/Lt1').then(m => ({ default: m.Lt1 })));
 
 // Sponsorships. Off for everyone until the `sponsorships` flag is on.
-const EarnPages = lazy(() => import('./artist/EarnPages').then(m => ({ default: m.EarnPages })));
+const EarnPages = lazyPage(() => import('./artist/EarnPages').then(m => m.EarnPages));
 
 // The shared dashboard parts in every state. `DEV` is false in a build, which drops both the
 // route and the file.

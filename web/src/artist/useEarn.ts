@@ -106,12 +106,12 @@ export function useSponsorshipNews(
       page => {
         if (mine !== latest.current) return;
         const last = page.items[page.items.length - 1]?.id;
-        setRows(shown => {
-          // Keeps what "Show older" added, unless rows may be missing in between.
-          const joins = last !== undefined && shown?.some(n => n.id >= last);
-          return joins ? [...page.items, ...shown!.filter(n => n.id < last)] : page.items;
-        });
-        setHasOlder(now => (rowsRef.current && rowsRef.current.length > PAGE ? now : page.items.length === PAGE));
+        // Keeps what "Show older" added, unless rows may be missing in between.
+        const shown = rowsRef.current ?? [];
+        const older = last !== undefined && shown.some(n => n.id >= last) ? shown.filter(n => n.id < last) : [];
+        setRows([...page.items, ...older]);
+        // With older rows kept, whether there are more after them has not changed.
+        if (older.length === 0) setHasOlder(page.items.length === PAGE);
         setServerUnread(page.unread);
         setFailed(false);
       },

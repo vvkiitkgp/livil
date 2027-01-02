@@ -59,7 +59,7 @@ export function Guide({ steps, onEnd }: { steps: readonly GuideStep[]; onEnd: ()
     }
     const r = el.getBoundingClientRect();
     // A tall part keeps its top lit and leaves room for the words under it.
-    const bottom = Math.max(r.top + 80, Math.min(r.bottom + PAD, vh - h - 28));
+    const bottom = Math.min(r.bottom + PAD, Math.max(r.top + 80, vh - h - 28));
     setHole({ left: r.left - PAD, top: r.top - PAD, width: r.width + PAD * 2, height: bottom - r.top + PAD });
     const beside = r.right + w + 24 < vw && r.width < 300;
     setSpot(

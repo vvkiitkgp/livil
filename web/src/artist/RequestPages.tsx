@@ -35,6 +35,7 @@ import {
   rivalsOf,
   STATUS,
   statusOf,
+  stillNeeded,
   total,
 } from './rules';
 import type { EarnState } from './useEarn';
@@ -280,6 +281,8 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
   const locked = itemsIn(r, today, 'locked');
   const missed = itemsIn(r, today, 'missed');
   const picked = open.filter(i => !off.has(i.id));
+  // Rejecting still works for someone who can no longer earn; accepting does not.
+  const canAccept = me?.eligible ?? false;
   const rivals = waiting && !isPremium(me) ? rivalsOf(r, open, requests, today) : [];
 
   const tick = (items: readonly RequestItem[], on: boolean) =>
@@ -298,7 +301,6 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
     try {
       await answerRequest(r.id, accept.map(i => i.id));
       const money = total(accept);
-      await reload();
       setDone(
         accept.length === 0
           ? 'Request rejected.'
@@ -307,6 +309,7 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
             : 'Accepted.',
       );
       setDialog(null);
+      await reload();
     } catch (e) {
       // Whatever went wrong, the page may be out of date.
       await reload();
@@ -322,9 +325,23 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
     }
   }
 
+  const head = (
+    <PageHead title={r.company_name} sub={`${r.song_title} · Sent ${formatDay(r.created_at)}`} back={BACK} />
+  );
+  // The server has the answer but it is not read back yet. There is no second one to give.
+  if (done && waiting)
+    return (
+      <>
+        {head}
+        <Note tone="good" role="status">
+          {done}
+        </Note>
+      </>
+    );
+
   return (
     <>
-      <PageHead title={r.company_name} sub={`${r.song_title} · Sent ${formatDay(r.created_at)}`} back={BACK} />
+      {head}
       {done && (
         <Note tone="good" role="status">
           {done}
@@ -349,6 +366,12 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
       {waiting && answerBy(r, today) === today && (
         <Note tone="warn" icon="clock">
           Today is the last day to accept {daysText([today])}.
+        </Note>
+      )}
+      {waiting && !canAccept && (
+        <Note tone="warn" title="You cannot accept right now">
+          {me && stillNeeded(me) ? `You need ${stillNeeded(me)} to earn.` : 'You cannot earn right now.'}{' '}
+          You can still reject this request.
         </Note>
       )}
       {locked.length > 0 && (
@@ -440,7 +463,7 @@ function Request({ request: r, earn }: { request: SponsorshipRequest; earn: Earn
                 )}
                 <Button
                   className="d-wide"
-                  disabled={picked.length === 0}
+                  disabled={picked.length === 0 || !canAccept}
                   onClick={() => setDialog('accept')}
                 >
                   {picked.length === r.items.length ? 'Accept everything' : 'Accept what is ticked'}

@@ -119,8 +119,8 @@ function WhatOpens() {
 
 function Earning({ earn }: { earn: EarnState }) {
   const { me, requests, waiting, today } = earn;
-  // Read again when an answer changed something.
-  const key = requests.map(r => `${r.id}${r.phase}`).join();
+  // Read again when an answer or a payout changed something.
+  const key = requests.map(r => `${r.id}${r.phase}${r.items.map(i => i.state).join()}`).join();
   const load = useLoad(key, async () => {
     const [songs, wallet] = await Promise.all([fetchArtistSongs(), fetchWallet(null, 1)]);
     return { songs, balance: wallet.balance_paise };
