@@ -175,7 +175,7 @@
   .nav-right{display:flex;align-items:center;gap:20px}
   .nav-right a.link{font-size:14px;font-weight:500;color:var(--secondary);transition:color .2s;white-space:nowrap}
   .nav-right a.link:hover{color:#fff}
-  @media(max-width:679px){.nav-right a.link{display:none}}
+  @media(max-width:799px){.nav-right a.link{display:none}}
 
   /* Buttons mirror the app's Button component: purple NEVER fills a button. The
      surface stays transparent, the outline is the deep→purple→neon ramp with a faint
@@ -406,6 +406,49 @@
   .founder .sig .rl{font-size:13px;color:var(--muted);letter-spacing:.02em}
 
 
+  /* ---------------- SIGN-IN MENU ---------------- */
+  .signin{position:relative}
+  .signin summary{list-style:none;user-select:none}
+  .signin summary::-webkit-details-marker{display:none}
+  .signin svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .signin .chev{width:16px;height:16px;margin-right:-4px;transition:transform .2s}
+  .signin[open] .chev{transform:rotate(180deg)}
+  .signin .menu{position:absolute;right:0;top:calc(100% + 10px);width:308px;max-width:calc(100vw - 2*var(--gutter));padding:8px;
+    border-radius:16px;background:#12121C;border:1px solid rgba(139,61,255,0.34);box-shadow:0 24px 60px rgba(0,0,0,0.6);
+    animation:drop .18s ease-out}
+  @keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+  .signin .menu a{display:flex;align-items:center;gap:14px;padding:13px 12px;border-radius:10px;transition:background .15s}
+  .signin .menu a:hover,.signin .menu a:focus-visible{background:rgba(139,61,255,0.14)}
+  .signin .menu svg{width:22px;height:22px;color:var(--purple-light)}
+  .signin .menu b{display:block;font-size:15px;font-weight:600}
+  .signin .menu small{display:block;font-size:13px;color:var(--secondary)}
+
+  /* ---------------- TWO WAYS IN ---------------- */
+  .doors{padding-block:8vh 16vh;scroll-margin-top:20px}
+  .doors .head{text-align:center}
+  .doors h2{margin-top:22px;font-weight:800;letter-spacing:-.03em;line-height:1.06;font-size:clamp(32px,5.2vw,60px);text-wrap:balance}
+  .doors .head p{margin:20px auto 0;max-width:46ch;font-size:clamp(16px,1.9vw,19px);color:var(--secondary)}
+  .doors .pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:56px}
+  .door{position:relative;overflow:hidden;border-radius:24px;border:1px solid var(--border);background:#0B0B13;
+    display:flex;flex-direction:column}
+  .door:hover{border-color:rgba(168,85,247,0.5)}
+  .door img{display:block;width:100%;height:330px;object-fit:cover;object-position:50% 74%;transition:transform .8s cubic-bezier(.2,.7,.2,1);
+    -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+  .door img.crowd{object-position:50% 50%}
+  /* Only the left two thirds of this sketch is drawn, so it is shown larger than the card. */
+  .door img.studio{width:140%;max-width:none;object-position:0 43%}
+  .door:hover img{transform:scale(1.03)}
+  .door .in{position:relative;flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:4px 34px 34px}
+  .door .who{display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:var(--purple-light)}
+  .door .who svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .door h3{margin-top:12px;font-size:clamp(23px,2.6vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.16;text-wrap:balance}
+  .door ul{list-style:none;margin:20px 0 30px;display:grid;gap:10px}
+  .door li{display:flex;gap:12px;font-size:16px;color:#C9CCD9}
+  .door li::before{content:"";flex:none;width:6px;height:6px;border-radius:3px;margin-top:9px;background:var(--purple-neon)}
+  .door .btn{margin-top:auto}
+  @media(max-width:860px){.doors .pair{grid-template-columns:1fr}.door img{height:300px}.door img.studio{width:100%}}
+  @media(max-width:560px){.door img{height:240px}.door img.studio{width:140%}.door .in{padding:4px 22px 24px}.door .btn{width:100%;justify-content:center}}
+
   /* ---------------- FOOTER ---------------- */
   footer{border-top:1px solid var(--border);padding:70px 0 46px;text-align:center}
   footer .refrain{font-family:var(--serif);font-style:italic;font-size:clamp(26px,4.5vw,46px);color:#fff;letter-spacing:-.01em}
@@ -521,7 +564,14 @@
       <a href="#explore" class="link">Explore</a>
       <a href="#features" class="link">Features</a>
       <a href="#artists" class="link">For artists</a>
-      <a href="/studio" class="btn" data-magnetic>Creator sign in</a>
+      <a href="#sponsors" class="link">For sponsors</a>
+      <details class="signin">
+        <summary class="btn">Sign in<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="menu">
+          <a href="/studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><span><b>I'm an artist</b><small>Upload songs and see how they land</small></span></a>
+          <a href="/studio/sponsor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span><b>I'm a sponsor</b><small>Advertise on songs people love</small></span></a>
+        </div>
+      </details>
     </div>
   </div>
 </header>
@@ -709,7 +759,43 @@
   </div>
 </section>
 
-<!-- ============ INVITE ============ -->
+<!-- ============ TWO WAYS IN ============ -->
+<section class="doors wrap" id="sponsors">
+  <div class="head">
+    <span class="eyebrow r">Two ways in</span>
+    <h2 class="r d1">Make the song, or <span class="serif grad">stand behind it</span>.</h2>
+    <p class="r d2">Artists and sponsors each have their own place on Livil, with their own login.</p>
+  </div>
+  <div class="pair">
+    <article class="door r d1">
+      <img class="studio" src="img/sketch/s5-guitar-studio.webp" width="864" height="1536" alt="" loading="lazy" decoding="async" />
+      <div class="in">
+        <span class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>For artists</span>
+        <h3>Your songs, in front of people who listen.</h3>
+        <ul>
+          <li>Upload audio or video from your browser</li>
+          <li>See plays, likes and comments on every song</li>
+          <li>Choose which sponsors your songs carry</li>
+        </ul>
+        <a href="/studio" class="btn lg">Continue as an artist</a>
+      </div>
+    </article>
+    <article class="door r d2">
+      <img class="crowd" src="img/sketch/crowd-wide.webp" width="1536" height="864" alt="" loading="lazy" decoding="async" />
+      <div class="in">
+        <span class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>For sponsors</span>
+        <h3>Your brand, beside the song they love.</h3>
+        <ul>
+          <li>Pick the songs and the dates yourself</li>
+          <li>Show on the cover, or as a notification</li>
+          <li>Support the independent artist who made it</li>
+        </ul>
+        <a href="/studio/sponsor" class="btn lg">Continue as a sponsor</a>
+      </div>
+    </article>
+  </div>
+</section>
+
 </main>
 
 <!-- ============ FOOTER ============ -->
@@ -801,7 +887,8 @@
       <a href="#explore">Explore</a>
       <a href="#features">Features</a>
       <a href="#artists">For artists</a>
-      <a href="/studio">Creator studio</a>
+      <a href="/studio">Artist sign in</a>
+      <a href="/studio/sponsor">Sponsor sign in</a>
       <a href="/vibe">Vibe</a>
       <a href="https://play.google.com/store/apps/details?id=com.livil" target="_blank" rel="noopener">Google Play</a>
       <a href="https://apps.apple.com/app/id6809119164" target="_blank" rel="noopener">App Store</a>
@@ -814,6 +901,17 @@
   </div>
 </footer>
 
+<script>
+/* The sign-in menu opens without this; here it also closes on Escape or a click elsewhere. */
+(function(){
+  var menu = document.querySelector('.signin');
+  document.addEventListener('click', function(e){ if(!menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape' || !menu.open) return;
+    menu.open = false; menu.querySelector('summary').focus();
+  });
+})();
+</script>
 <script>
 /* Store badges: Google Play is first in the markup (the no-JS order). On an iPhone,
    iPad or iPod, move the App Store badge in front so the store that actually works on
