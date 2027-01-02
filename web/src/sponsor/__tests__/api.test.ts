@@ -1,10 +1,12 @@
 const mockRpc = jest.fn();
 const mockUpload = jest.fn();
+const mockDownload = jest.fn();
+const mockSign = jest.fn();
 const mockSignUp = jest.fn();
 const mockVerify = jest.fn();
 const mockUpdate = jest.fn();
 jest.mock('../../supabase', () => ({
-  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), storage: { from: () => ({ upload: mockUpload }) }, auth: {
+  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), storage: { from: () => ({ upload: mockUpload, download: mockDownload, createSignedUrl: mockSign }) }, auth: {
       signUp: (a: unknown) => mockSignUp(a),
       verifyOtp: (a: unknown) => mockVerify(a),
       updateUser: (a: unknown) => mockUpdate(a),
@@ -14,6 +16,7 @@ jest.mock('../../basePath', () => ({ studioUrl: (p: string) => `https://site.tes
 jest.mock('../../auth/signIn', () => ({ isTransportFailure: () => false }));
 
 import { fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
+import { adFileUrl } from '../../sponsorship/rpc';
 import { cameToAdvertise, checkEmailCode, choosePassword, needsPassword, sendEmailCode } from '../signIn';
 
 beforeEach(() => jest.resetAllMocks());
@@ -72,4 +75,18 @@ it('checks the code, then replaces the random password and the mark', async () =
   const saved = mockUpdate.mock.calls[0][0];
   expect(saved.password).toBe('pass1234');
   expect(needsPassword({ user_metadata: saved.data })).toBe(false);
+});
+
+it('shows a picture from a download, so an ad blocker cannot see its address', async () => {
+  const create = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:1');
+  mockDownload.mockResolvedValueOnce({ data: null, error: new Error('offline') }).mockResolvedValue({ data: {}, error: null });
+  await expect(adFileUrl('me/a.png')).rejects.toThrow('offline');
+  await expect(adFileUrl('me/a.png')).resolves.toBe('blob:1');
+  await expect(adFileUrl('me/a.png')).resolves.toBe('blob:1');
+  expect(mockDownload).toHaveBeenCalledTimes(2);
+  expect(mockSign).not.toHaveBeenCalled();
+
+  mockSign.mockResolvedValueOnce({ data: { signedUrl: 'https://x/a.mp3' }, error: null });
+  await expect(adFileUrl('me/a.mp3')).resolves.toBe('https://x/a.mp3');
+  create.mockRestore();
 });

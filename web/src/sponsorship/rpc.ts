@@ -45,9 +45,29 @@ export const fetchSponsorshipNotifications = (before: number | null = null, limi
 export const readSponsorshipNotifications = (upTo: number) =>
   callSponsorship<void>('sponsorship_read_notifications', { p_up_to: upTo });
 
-/** A link to an ad picture, logo or clip that works for an hour; the bucket is private. */
+const pictures = new Map<string, Promise<string>>();
+
+/**
+ * An address the page can show for an ad picture, logo or clip; the bucket is private. Pictures
+ * are downloaded first: ad blockers hide every <img> with "/sponsor-ad" in its address
+ * (EasyList has that rule), and the bucket is called `sponsor-ads`. A file never changes, so
+ * each is downloaded once.
+ */
 export async function adFileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('sponsor-ads').createSignedUrl(path, 3600);
-  if (error) throw error;
-  return data.signedUrl;
+  const bucket = supabase.storage.from('sponsor-ads');
+  if (!/\.(jpg|png|webp)$/.test(path)) {
+    const { data, error } = await bucket.createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  }
+  let picture = pictures.get(path);
+  if (!picture) {
+    picture = bucket.download(path).then(({ data, error }) => {
+      if (error) throw error;
+      return URL.createObjectURL(data);
+    });
+    pictures.set(path, picture);
+    picture.catch(() => pictures.delete(path));
+  }
+  return picture;
 }
