@@ -106,8 +106,9 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
   (`web/src/sponsor/`, `/studio/sponsor`) and what both share (`web/src/sponsorship/`).
 - **Closed three ways:** the flag `sponsorships` is off, `sponsorship_settings.paid_bookings_enabled` is false, and `min_people` is
   empty, so no artist can earn. The owner sets that number in the SQL editor.
-- **Before launch, sponsor sign-up opens by hand:** the server tells only signed-in people which flags are on, so the live site
-  hides the sign-up page with `SPONSOR_SIGN_UP_OPEN` in `web/src/sponsor/open.ts`. Change it to `true` and deploy.
+- **Sponsor sign-up page:** the server tells only signed-in people which flags are on, so the page has its own switch,
+  `SPONSOR_SIGN_UP_OPEN` in `web/src/sponsor/open.ts`. It is `true` and goes live with the home page's sponsor links. The flag still
+  decides whether an account can be made.
 - **Plays shown to sponsors include the artist's own plays** (`posts.views_count`). When those stop counting, change the line under
   the songs table in `web/src/sponsor/SongPages.tsx`.
 - **Not built:** Livil's page for checking ads (until then, `sponsorship_ops_review` in the SQL editor), showing ads in
