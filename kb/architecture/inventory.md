@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-626 TypeScript file(s) under `src/`, 122,706 lines.
+626 TypeScript file(s) under `src/`, 122,708 lines.
 
 ## Size hotspots
 
@@ -28,7 +28,7 @@ reading alone (Constitution P28).
 |---|---:|
 | `src/screens/main/ConversationScreen.tsx` | 3259 |
 | `src/screens/main/UploadScreen.tsx` | 2617 |
-| `src/components/FullScreenPlayer.tsx` | 2534 |
+| `src/components/FullScreenPlayer.tsx` | 2536 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
 | `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/components/PostCard.tsx` | 1506 |
@@ -198,11 +198,11 @@ case the call fails silently wherever its result is discarded.
 
 ## Components
 
-193 file(s), 37,215 lines.
+193 file(s), 37,217 lines.
 
 | File | Lines |
 |---|---:|
-| `src/components/FullScreenPlayer.tsx` | 2534 |
+| `src/components/FullScreenPlayer.tsx` | 2536 |
 | `src/components/PostCard.tsx` | 1506 |
 | `src/components/CommentsSheet.tsx` | 1180 |
 | `src/components/WaveformScrubber.tsx` | 1158 |
