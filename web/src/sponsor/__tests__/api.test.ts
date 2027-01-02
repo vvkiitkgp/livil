@@ -18,7 +18,7 @@ jest.mock('../../basePath', () => ({ studioUrl: (p: string) => `https://site.tes
 jest.mock('../../data/creator', () => ({ fetchCreatorTotals: async () => ({ tracks: 2, plays: 50 }) }));
 jest.mock('../../auth/signIn', () => ({ isTransportFailure: () => false }));
 
-import { fetchSongArtist, fetchSongReactions, fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
+import { fetchSongArtist, fetchSongPlays, fetchSongReactions, fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
 import { liveSource } from '../data';
 import { adFileUrl } from '../../sponsorship/rpc';
 import { cameToAdvertise, checkEmailCode, choosePassword, needsPassword, sendEmailCode } from '../signIn';
@@ -128,4 +128,11 @@ it('asks the server for a search, and opens a found song the list did not have',
   await expect(source.song('new')).resolves.toEqual(song('new'));
   await expect(source.song('old')).resolves.toEqual(song('old'));
   expect(mockRpc.mock.calls.map(c => c[1].p_search)).toEqual([null, 'ne']);
+});
+
+it('takes a server without the plays function as "cannot say", and nothing else', async () => {
+  mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'Could not find the function public.sponsor_song_plays' } });
+  await expect(fetchSongPlays('t')).resolves.toBeNull();
+  mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'song_not_open' } });
+  await expect(fetchSongPlays('t')).rejects.toThrow();
 });

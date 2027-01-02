@@ -14,7 +14,7 @@ export const GUIDE: readonly GuideStep[] = [
     path: SONG,
     targets: ['stats'],
     title: 'Check the numbers',
-    text: 'Open a song to listen to it and see its plays, comments and ad prices.',
+    text: 'Open a song to listen to it and see its plays, likes, comments and ad prices.',
   },
   {
     path: `${SONG}/book`,

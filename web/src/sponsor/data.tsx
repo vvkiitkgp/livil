@@ -6,18 +6,20 @@ import { fetchWallet, fetchWholeWallet } from '../sponsorship/rpc';
 import type { SponsorshipRequest, Wallet } from '../sponsorship/types';
 import {
   fetchSongArtist,
+  fetchSongPlays,
   fetchSongReactions,
   fetchSongDates,
   fetchSongs,
   fetchSponsorMe,
   fetchSponsorRequests,
   type SongArtist,
+  type SongPlays,
   type SongReactions,
   type SongDates,
   type SponsorAccount,
   type SponsorSong,
 } from './api';
-import { demoArtist, DEMO_SONGS, DEMO_WALLET, demoDates, demoRequests } from './demo';
+import { demoArtist, DEMO_SONGS, DEMO_WALLET, demoDates, demoPlays, demoRequests } from './demo';
 import { hasPremium, searchSongs, stageOf, type Stage } from './rules';
 
 /** Where the pages read songs and money: the server, or the guide's made-up ones. */
@@ -29,6 +31,8 @@ export type Source = {
   song: (trackId: string) => Promise<SponsorSong | undefined>;
   artist: (artistId: string) => Promise<SongArtist | null>;
   reactions: (trackId: string) => Promise<SongReactions>;
+  /** Null when the server cannot say yet. */
+  plays: (trackId: string) => Promise<SongPlays | null>;
   dates: (trackId: string) => Promise<SongDates>;
   /** The whole history. */
   wallet: () => Promise<Wallet>;
@@ -96,6 +100,7 @@ export function liveSource(): Source {
     song: async id => (await everySong()).find(s => s.track_id === id) ?? found.get(id),
     artist: fetchSongArtist,
     reactions: fetchSongReactions,
+    plays: fetchSongPlays,
     dates: fetchSongDates,
     wallet: fetchWholeWallet,
     balance: () => fetchWallet(null, 1),
@@ -108,6 +113,7 @@ const DEMO_SOURCE: Source = {
   song: async id => DEMO_SONGS.find(s => s.track_id === id),
   artist: async id => demoArtist(id),
   reactions: async () => ({ likes: 640, reposts: 58 }),
+  plays: async () => demoPlays(),
   dates: async id => demoDates(id),
   wallet: async () => DEMO_WALLET,
   balance: async () => DEMO_WALLET,

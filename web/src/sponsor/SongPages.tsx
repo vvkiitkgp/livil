@@ -14,9 +14,10 @@ import {
   SongCell,
   StatCards,
 } from '../dash/parts';
+import { PlaysPerDay } from '../dash/PlaysPerDay';
 import { useDebounced } from '../dash/useDebounced';
 import { useLoad } from '../dash/useLoad';
-import { formatDuration } from '../format';
+import { formatDuration, plural } from '../format';
 import { AD_OPTIONS, optionName } from '../sponsorship/options';
 import { AdOptionList, AdOptionName, Price } from '../sponsorship/parts';
 import type { AdOption, SongKind } from '../sponsorship/types';
@@ -228,6 +229,7 @@ export function SongPage() {
       <div data-tour="stats">
         <SongStats song={s} />
       </div>
+      <RecentPlays song={s} />
       <Card title="Ad options on this song">
         <ul className="a-list">
           {AD_OPTIONS.filter(o => s.prices[o] !== undefined).map(o => (
@@ -247,8 +249,7 @@ export function SongPage() {
         </ul>
       </Card>
       <NotYet title="More about the listeners">
-        Plays per day, where listeners are, their age, and how long they listen. Livil does not
-        collect these for sponsors yet.
+        Where listeners are, their age, and how long they listen. Livil does not collect these yet.
       </NotYet>
     </>
   );
@@ -269,6 +270,37 @@ function SongStats({ song: s }: { song: SponsorSong }) {
         { label: 'Reposts', value: count('reposts'), sub },
       ]}
     />
+  );
+}
+
+function RecentPlays({ song: s }: { song: SponsorSong }) {
+  const { source } = useSponsor();
+  const load = useLoad(`${source.demo}:${s.track_id}`, () => source.plays(s.track_id));
+  const title = 'Plays in the last 30 days';
+  if (load.status === 'ready' && !load.data) return null;
+  if (load.status !== 'ready' || !load.data) {
+    return (
+      <Card title={title}>
+        {load.status === 'error' ? <ErrorState what="the plays" onRetry={load.retry} /> : <LoadingRows rows={3} bare />}
+      </Card>
+    );
+  }
+  const { plays, listeners, days } = load.data;
+  const note = 'The artist’s own plays are not counted here.';
+  if (plays === 0) {
+    return (
+      <Card title={title}>
+        <p className="hint">Nobody has played this song in the last 30 days. {note}</p>
+      </Card>
+    );
+  }
+  return (
+    <PlaysPerDay title={title} days={days}>
+      <p className="s-recent">
+        <b>{plural(plays, 'play')}</b> by <b>{plural(listeners, 'person', 'people')}</b>
+        <span className="hint">{note}</span>
+      </p>
+    </PlaysPerDay>
   );
 }
 

@@ -4,7 +4,7 @@
  */
 import { addDays, indiaToday } from '../sponsorship/days';
 import type { AdOption, ItemState, Prices, SongKind, SponsorshipRequest, Wallet } from '../sponsorship/types';
-import type { SongArtist, SongDates, SponsorSong } from './api';
+import type { SongArtist, SongDates, SongPlays, SponsorSong } from './api';
 
 const song = (
   id: string,
@@ -54,6 +54,14 @@ export const demoArtist = (id: string): SongArtist => {
     songs: 9,
     plays: (mine?.plays ?? 0) * 2,
   };
+};
+
+export const demoPlays = (today = indiaToday()): SongPlays => {
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const plays = 20 + i + ((i * 7) % 11);
+    return { day: addDays(today, i - 29), plays, listeners: Math.round(plays * 0.7) };
+  });
+  return { plays: days.reduce((n, d) => n + d.plays, 0), listeners: 412, days };
 };
 
 export const DEMO_RANGE = (today = indiaToday()) => ({ start: addDays(today, 5), end: addDays(today, 7) });

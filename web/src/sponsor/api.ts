@@ -3,6 +3,7 @@
  * All of them throw a `SponsorshipError`.
  */
 import { supabase } from '../supabase';
+import type { DayPoint } from '../data/analytics';
 import { fetchCreatorTotals } from '../data/creator';
 import { VERIFIED } from '../data/profileBadges';
 import type { Day } from '../dash/calendarMonth';
@@ -61,6 +62,9 @@ export type SongArtist = {
 
 export type SongReactions = { likes: number; reposts: number };
 
+/** Without the artist's own plays. listeners is different people, so not the sum of the days. */
+export type SongPlays = { plays: number; listeners: number; days: DayPoint[] };
+
 export type SongDates = {
   prices: Prices;
   /** The artist can take several sponsors for the same ad and day. */
@@ -90,12 +94,15 @@ export type NewRequest = {
   p_message: string | null;
 };
 
+const isMissing = (error: unknown) =>
+  error instanceof Error && /could not find the function/i.test(error.message);
+
 /** Null when this login is not a sponsor. Also null on a server without sponsorships. */
 export async function fetchSponsorMe(): Promise<SponsorAccount | null> {
   try {
     return await call<SponsorAccount | null>('sponsor_me');
   } catch (error) {
-    if (error instanceof Error && /could not find the function/i.test(error.message)) return null;
+    if (isMissing(error)) return null;
     throw error;
   }
 }
@@ -185,6 +192,16 @@ export async function fetchSongReactions(trackId: string): Promise<SongReactions
       sum.reposts += p.reposts_count ?? 0;
     }
     if (data.length < REACTIONS_PAGE) return sum;
+  }
+}
+
+/** The last 30 days. Null on a server that cannot say yet. */
+export async function fetchSongPlays(trackId: string): Promise<SongPlays | null> {
+  try {
+    return await call<SongPlays>('sponsor_song_plays', { p_track_id: trackId });
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
   }
 }
 

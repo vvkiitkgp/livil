@@ -828,3 +828,14 @@ button.p-play {
   border: 0;
   box-shadow: none;
 }
+
+/* ── Plays in the last 30 days ──────────────────────────────────────────── */
+
+.d-card .s-recent {
+  margin: 0 0 14px;
+}
+
+.s-recent .hint {
+  display: block;
+  margin-top: 2px;
+}
