@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { lazyPage } from '../artist/lazyPage';
 import { Avatar } from '../components/Avatar';
 import { useShell } from '../components/AppShell';
 import { StoreBadges } from '../components/StoreBadges';
@@ -21,6 +22,8 @@ import { useLoad } from '../dash/useLoad';
 import { fetchCreatorPosts, fetchCreatorTotals, type CreatorPost } from '../data/creator';
 import { formatDay, formatDuration } from '../format';
 
+const EarnHome = lazyPage(() => import('../artist/EarnHome').then(m => m.EarnHome));
+
 /**
  * How many tracks the upload screen published on its way here, if it sent us. Route state
  * rather than a query string: it is a one-shot announcement, not part of the address.
@@ -35,7 +38,7 @@ function publishedCount(state: unknown): number {
  * series is a flat line near zero, and an empty chart says less than a correct number.
  */
 export function Overview() {
-  const { session, profile } = useShell();
+  const { session, profile, earn } = useShell();
   const navigate = useNavigate();
   const userId = session.user.id;
 
@@ -83,6 +86,12 @@ export function Overview() {
         >
           Live in the Livil app now, on your profile and in your followers&apos; feeds.
         </Note>
+      )}
+
+      {earn && (
+        <Suspense fallback={<LoadingRows rows={3} />}>
+          <EarnHome earn={earn} />
+        </Suspense>
       )}
 
       {load.status === 'error' ? (

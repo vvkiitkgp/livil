@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { NotificationItem } from '../dash/NotificationBell';
 import { supabase } from '../supabase';
 import {
   appendOlder,
@@ -9,11 +8,12 @@ import {
   toItem,
   type CreatorNotification,
   type NotificationPage,
+  type TimedItem,
 } from './notifications';
 
 export type NotificationsState = {
   status: 'loading' | 'error' | 'ready';
-  items: NotificationItem[];
+  items: TimedItem[];
   unread: number;
   /**
    * They are on screen: clear the count, here and on the phone. Their dots stay until the bell

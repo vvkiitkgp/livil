@@ -17,12 +17,17 @@ import { Ops } from './screens/Ops';
 import { OpsUser } from './screens/OpsUser';
 import { Contact } from './screens/Contact';
 import { Notifications } from './screens/Notifications';
+import { lazyPage } from './artist/lazyPage';
+import { LoadingRows } from './dash/parts';
 import type { Session } from '@supabase/supabase-js';
 
 import { STUDIO_BASE, studioPath } from './basePath';
 
 // Its own file, so artists never download it.
 const Lt1 = lazy(() => import('./screens/Lt1').then(m => ({ default: m.Lt1 })));
+
+// Sponsorships. Off for everyone until the `sponsorships` flag is on.
+const EarnPages = lazyPage(() => import('./artist/EarnPages').then(m => m.EarnPages));
 
 // The shared dashboard parts in every state. `DEV` is false in a build, which drops both the
 // route and the file.
@@ -61,6 +66,14 @@ function routerFor(session: Session) {
           { path: 'profile', element: <Profile /> },
           { path: 'contact', element: <Contact /> },
           { path: 'notifications', element: <Notifications /> },
+          {
+            path: 'earn/*',
+            element: (
+              <Suspense fallback={<LoadingRows />}>
+                <EarnPages />
+              </Suspense>
+            ),
+          },
           // No route guard, deliberately. Access is the `is_ops()` RLS policy on `waitlist`
           // (migration 20260805000000): a non-ops visitor who finds this URL loads an empty
           // table. Guarding in the router would only hide a link, and would invite the

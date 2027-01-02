@@ -11,6 +11,8 @@ import { signOut } from '../auth/session';
 import { fetchCreatorProfile, type CreatorProfile } from '../data/creator';
 import { useFeature } from '../data/featureFlags';
 import { useNotifications, type NotificationsState } from '../data/useNotifications';
+import { EarnMenu } from '../artist/EarnMenu';
+import { useEarn, useSponsorshipNews, type EarnState } from '../artist/useEarn';
 
 export type ShellContext = {
   session: Session;
@@ -21,6 +23,8 @@ export type ShellContext = {
   reloadProfile: () => void;
   /** Null while the feature is switched off. */
   notifications: NotificationsState | null;
+  /** Sponsorships. Null while the feature is switched off. */
+  earn: EarnState | null;
 };
 
 /** What the shell hands every page inside it. */
@@ -58,7 +62,9 @@ export function AppShell({ session }: { session: Session }) {
   const { pathname } = useLocation();
   const bellOn = useFeature('web_notifications');
   const feed = useNotifications(userId, bellOn);
-  const notifications = bellOn ? feed : null;
+  const earnOn = useFeature('sponsorships');
+  const earn = useEarn(userId, earnOn);
+  const notifications = useSponsorshipNews(userId, earnOn, bellOn ? feed : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +103,7 @@ export function AppShell({ session }: { session: Session }) {
   }, [drawerOpen]);
 
   const name = profile?.displayName || profile?.username || session.user.email || '';
-  const context: ShellContext = { session, profile, profileFailed, reloadProfile, notifications };
+  const context: ShellContext = { session, profile, profileFailed, reloadProfile, notifications, earn };
 
   return (
     <div className="d-shell">
@@ -123,6 +129,7 @@ export function AppShell({ session }: { session: Session }) {
         {MENU.map(item => (
           <MenuLink key={item.to} {...item} />
         ))}
+        {earn && <EarnMenu earn={earn} />}
         <span className="d-side__gap" />
         <MenuLink to="/contact" icon="mail" label="Message the team" />
       </nav>
@@ -147,6 +154,7 @@ export function AppShell({ session }: { session: Session }) {
               items={notifications.items.slice(0, BELL_ROWS)}
               unread={notifications.unread}
               allTo="/notifications"
+              emptyText={earn ? 'Requests from sponsors and news about your songs show here.' : undefined}
               onShow={notifications.markSeen}
               onRetry={notifications.refresh}
             />

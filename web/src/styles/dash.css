@@ -539,8 +539,22 @@ body.dash {
   color: var(--white);
 }
 
-.d-nav.active .d-icon {
+.d-nav.active > .d-icon {
   color: var(--purple-neon);
+}
+
+/* Starts a second group in the menu. */
+.d-side__title {
+  flex: none;
+  padding: 14px 12px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.d-nav .d-nav__end {
+  display: inline-flex;
+  margin-left: auto;
 }
 
 .d-top {
@@ -1435,6 +1449,43 @@ body.dash {
   color: var(--text-secondary);
 }
 
+/* Days that carry more than a word: the number on top, the content under it. */
+.d-cal[data-tall] .d-cal__head {
+  gap: 4px;
+}
+
+.d-cal[data-tall] .d-cal__head h3 {
+  order: -1;
+  flex: 1;
+  font-size: 17px;
+}
+
+.d-cal[data-tall] .d-day {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 98px;
+  padding: 5px 4px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.d-cal[data-tall] .d-day[aria-pressed='true'] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+
+.d-cal[data-tall] .d-day[data-past] {
+  color: var(--text-muted);
+}
+
+.d-cal[data-tall] .d-day[aria-current='date'] {
+  font-weight: 700;
+  color: var(--purple-neon);
+  /* An underline would run on into the content. */
+  text-decoration: none;
+}
+
 /* ── Notifications ──────────────────────────────────────────────────────── */
 
 .d-dot {
@@ -1661,6 +1712,11 @@ body.dash {
 
   .d-day {
     min-height: 46px;
+  }
+
+  .d-cal[data-tall] .d-day {
+    align-items: center;
+    min-height: 58px;
   }
 
   /* Each row becomes a stack of "label: value" lines. */
