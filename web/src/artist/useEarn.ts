@@ -83,12 +83,15 @@ const POLL_MS = 60_000;
 
 /**
  * The bell's list with sponsorship news in it. `base` is null while the creator's own
- * notifications are switched off; with sponsorships off too, there is no bell.
+ * notifications are switched off; with sponsorships off too, there is no bell. A sponsor has no
+ * `base` and words of their own.
  */
 export function useSponsorshipNews(
   userId: string,
   enabled: boolean,
   base: NotificationsState | null,
+  /** Words for one of them, or null to leave it out. The same function on every render. */
+  toItem: typeof toNews = toNews,
 ): NotificationsState | null {
   const [rows, setRows] = useState<SponsorshipNotification[] | null>(null);
   const [serverUnread, setServerUnread] = useState(0);
@@ -184,10 +187,10 @@ export function useSponsorshipNews(
   const items = useMemo(
     () =>
       mergeFeeds(
-        { items: (rows ?? []).flatMap(n => toNews(n, isUnseen(n) || fresh.has(n.id)) ?? []), hasOlder },
+        { items: (rows ?? []).flatMap(n => toItem(n, isUnseen(n) || fresh.has(n.id)) ?? []), hasOlder },
         { items: base?.items ?? [], hasOlder: Boolean(base?.loadOlder) },
       ),
-    [rows, isUnseen, fresh, hasOlder, base?.items, base?.loadOlder],
+    [rows, isUnseen, fresh, hasOlder, toItem, base?.items, base?.loadOlder],
   );
 
   if (!enabled) return base;

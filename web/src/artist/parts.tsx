@@ -10,7 +10,7 @@ import { byOption, cellLabel, STATUS, type ArtistMe, type Cell, type Status } fr
 import { Days } from './words';
 import '../styles/artist.css';
 
-/** A signed address for a private ad file. Null while it loads, `failed` when there is none. */
+/** An address for a private ad file. Null while it loads, `failed` when there is none. */
 export function useAdFile(path: string | null): { url: string | null; failed: boolean } {
   const [state, setState] = useState<{ path: string; url: string | null; failed: boolean } | null>(null);
   useEffect(() => {

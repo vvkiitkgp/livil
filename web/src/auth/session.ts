@@ -30,12 +30,17 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { nudgeWelcomeEmail } from '@shared/services/welcomeEmail';
 import { supabase } from '../supabase';
+import { fetchSponsorMe, type SponsorAccount } from '../sponsor/api';
+import { atSponsorPages } from '../sponsor/open';
+import { cameToAdvertise } from '../sponsor/signIn';
 import { mustDropAppleScript } from './appleId';
 
 export type AuthState =
   | { status: 'loading' }
   | { status: 'signed-out' }
-  | { status: 'needs-onboarding' }
+  | { status: 'needs-onboarding'; session: Session }
+  /** A company that advertises. It has no Livil profile, and its own pages. */
+  | { status: 'sponsor'; session: Session; account: SponsorAccount }
   | { status: 'signed-in'; session: Session }
   | { status: 'error'; retry: () => void };
 
@@ -72,7 +77,17 @@ export function useAuthState(): AuthState {
       if (!session) return { status: 'signed-out' };
       const check = await checkOnboarding(session.user.id);
       if (check === 'unknown') return { status: 'error', retry };
-      if (check === 'not-onboarded') return { status: 'needs-onboarding' };
+      if (check === 'not-onboarded') {
+        // A sponsor never claims a username either, so this is the only place to ask.
+        try {
+          const account = await fetchSponsorMe();
+          if (account) return { status: 'sponsor', session, account };
+        } catch {
+          // Someone finishing an artist account must not be held up by a sponsor check.
+          if (cameToAdvertise(session.user) || atSponsorPages()) return { status: 'error', retry };
+        }
+        return { status: 'needs-onboarding', session };
+      }
 
       // One welcome email per account, on the first CONFIRMED session. Only a nudge —
       // the edge function takes no input and the database decides, once, whether this

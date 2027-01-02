@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart, type Bar } from '../components/BarChart';
-import { Button } from '../components/Button';
 import { DataTable } from '../dash/DataTable';
-import { LineChart } from '../dash/LineChart';
+import { dayLabel, PlaysPerDay } from '../dash/PlaysPerDay';
 import {
   Card,
   CheckField,
@@ -27,7 +26,7 @@ import {
   type HourPoint,
   type TopTrack,
 } from '../data/analytics';
-import { formatDay, plural } from '../format';
+import { plural } from '../format';
 
 const RANGES = [
   { key: '7', label: '7 days' },
@@ -37,8 +36,6 @@ const RANGES = [
 ] as const;
 type Range = (typeof RANGES)[number]['key'];
 
-/** The day strings are calendar dates, so noon keeps every time zone on the right one. */
-const dayLabel = (day: string) => formatDay(`${day}T12:00:00`);
 const hourLabel = (h: number) =>
   new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -140,62 +137,6 @@ export function Analytics() {
         Location isn&apos;t here because Livil doesn&apos;t collect it.
       </p>
     </div>
-  );
-}
-
-function PlaysPerDay({ days }: { days: DayPoint[] }) {
-  const [asTable, setAsTable] = useState(false);
-  return (
-    <Card
-      title="Plays per day"
-      side={
-        <Button variant="ghost" onClick={() => setAsTable(v => !v)}>
-          {asTable ? 'Show chart' : 'Show table'}
-        </Button>
-      }
-    >
-      {asTable ? (
-        <DataTable
-          label="Plays per day"
-          rows={days}
-          rowKey={d => d.day}
-          initialSort={{ key: 'day', ascending: false }}
-          pageSize={14}
-          columns={[
-            {
-              key: 'day',
-              title: 'Date',
-              date: true,
-              sortValue: d => Date.parse(d.day),
-              cell: d => dayLabel(d.day),
-            },
-            {
-              key: 'plays',
-              title: 'Plays',
-              numeric: true,
-              sortValue: d => d.plays,
-              cell: d => d.plays.toLocaleString(),
-            },
-            {
-              key: 'listeners',
-              title: 'Listeners',
-              numeric: true,
-              sortValue: d => d.listeners,
-              cell: d => d.listeners.toLocaleString(),
-            },
-          ]}
-        />
-      ) : (
-        <LineChart
-          label={`Plays per day, ${plural(days.reduce((s, d) => s + d.plays, 0), 'play')} in all`}
-          points={days.map(d => ({
-            label: dayLabel(d.day),
-            value: d.plays,
-            hint: `${dayLabel(d.day)}: ${plural(d.plays, 'play')}, ${plural(d.listeners, 'listener')}`,
-          }))}
-        />
-      )}
-    </Card>
   );
 }
 
