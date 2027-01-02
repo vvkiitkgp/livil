@@ -18,6 +18,7 @@ import {
   NO_FILTER,
   pickDay,
   requestGroup,
+  searchSongs,
   stageOf,
   stepsOf,
 } from '../rules';
@@ -135,8 +136,8 @@ describe('songs', () => {
 
   it('filters by name, type, ad and price', () => {
     expect(titles({})).toEqual(['Rain', 'Sea']);
-    expect(titles({ search: ' RIYA ' })).toEqual(['Rain', 'Sea']);
-    expect(titles({ search: 'sea' })).toEqual(['Sea']);
+    expect(searchSongs(songs, ' RIYA ').map(s => s.title)).toEqual(['Rain', 'Sea']);
+    expect(searchSongs(songs, 'sea').map(s => s.title)).toEqual(['Sea']);
     expect(titles({ kind: 'audio' })).toEqual(['Rain']);
     expect(titles({ max: '0' })).toEqual(['Rain']);
   });

@@ -6,23 +6,29 @@ import { fetchWallet, fetchWholeWallet } from '../sponsorship/rpc';
 import type { SponsorshipRequest, Wallet } from '../sponsorship/types';
 import {
   fetchSongArtist,
+  fetchSongReactions,
   fetchSongDates,
   fetchSongs,
   fetchSponsorMe,
   fetchSponsorRequests,
   type SongArtist,
+  type SongReactions,
   type SongDates,
   type SponsorAccount,
   type SponsorSong,
 } from './api';
 import { demoArtist, DEMO_SONGS, DEMO_WALLET, demoDates, demoRequests } from './demo';
-import { hasPremium, stageOf, type Stage } from './rules';
+import { hasPremium, searchSongs, stageOf, type Stage } from './rules';
 
 /** Where the pages read songs and money: the server, or the guide's made-up ones. */
 export type Source = {
   demo: boolean;
-  songs: () => Promise<SponsorSong[]>;
+  /** Every song, or the ones whose song or artist name matches. */
+  songs: (search?: string) => Promise<SponsorSong[]>;
+  /** Undefined when it cannot be booked. */
+  song: (trackId: string) => Promise<SponsorSong | undefined>;
   artist: (artistId: string) => Promise<SongArtist | null>;
+  reactions: (trackId: string) => Promise<SongReactions>;
   dates: (trackId: string) => Promise<SongDates>;
   /** The whole history. */
   wallet: () => Promise<Wallet>;
@@ -60,22 +66,36 @@ export function useSponsor(): SponsorData {
 const STALE_MS = 20_000;
 const SONGS_MS = 5 * 60_000;
 
-/** The song list is long and changes slowly, so going from one song to another reuses it. */
-function liveSource(): Source {
+/**
+ * The song list is long and changes slowly, so going from one song to another reuses it. A
+ * search always asks the server, and can find a song that is not in the reused list.
+ */
+export function liveSource(): Source {
+  const found = new Map<string, SponsorSong>();
   let songs: { at: number; list: Promise<SponsorSong[]> } | null = null;
+  const everySong = () => {
+    if (!songs || Date.now() - songs.at > SONGS_MS) {
+      const next = { at: Date.now(), list: fetchSongs() };
+      songs = next;
+      next.list.catch(() => {
+        if (songs === next) songs = null;
+      });
+    }
+    return songs.list;
+  };
   return {
     demo: false,
-    songs: () => {
-      if (!songs || Date.now() - songs.at > SONGS_MS) {
-        const next = { at: Date.now(), list: fetchSongs() };
-        songs = next;
-        next.list.catch(() => {
-          if (songs === next) songs = null;
-        });
+    songs: async search => {
+      if (search) {
+        const list = await fetchSongs(search);
+        for (const s of list) found.set(s.track_id, s);
+        return list;
       }
-      return songs.list;
+      return everySong();
     },
+    song: async id => (await everySong()).find(s => s.track_id === id) ?? found.get(id),
     artist: fetchSongArtist,
+    reactions: fetchSongReactions,
     dates: fetchSongDates,
     wallet: fetchWholeWallet,
     balance: () => fetchWallet(null, 1),
@@ -84,8 +104,10 @@ function liveSource(): Source {
 
 const DEMO_SOURCE: Source = {
   demo: true,
-  songs: async () => DEMO_SONGS,
+  songs: async (search = '') => searchSongs(DEMO_SONGS, search),
+  song: async id => DEMO_SONGS.find(s => s.track_id === id),
   artist: async id => demoArtist(id),
+  reactions: async () => ({ likes: 640, reposts: 58 }),
   dates: async id => demoDates(id),
   wallet: async () => DEMO_WALLET,
   balance: async () => DEMO_WALLET,

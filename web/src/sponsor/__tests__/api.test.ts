@@ -6,8 +6,9 @@ const mockSignUp = jest.fn();
 const mockVerify = jest.fn();
 const mockUpdate = jest.fn();
 const mockProfile = jest.fn();
+const mockRange = jest.fn();
 jest.mock('../../supabase', () => ({
-  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockProfile }) }) }), storage: { from: () => ({ upload: mockUpload, download: mockDownload, createSignedUrl: mockSign }) }, auth: {
+  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockProfile, order: () => ({ range: (...a: unknown[]) => mockRange(...a) }) }) }) }), storage: { from: () => ({ upload: mockUpload, download: mockDownload, createSignedUrl: mockSign }) }, auth: {
       signUp: (a: unknown) => mockSignUp(a),
       verifyOtp: (a: unknown) => mockVerify(a),
       updateUser: (a: unknown) => mockUpdate(a),
@@ -17,7 +18,8 @@ jest.mock('../../basePath', () => ({ studioUrl: (p: string) => `https://site.tes
 jest.mock('../../data/creator', () => ({ fetchCreatorTotals: async () => ({ tracks: 2, plays: 50 }) }));
 jest.mock('../../auth/signIn', () => ({ isTransportFailure: () => false }));
 
-import { fetchSongArtist, fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
+import { fetchSongArtist, fetchSongReactions, fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
+import { liveSource } from '../data';
 import { adFileUrl } from '../../sponsorship/rpc';
 import { cameToAdvertise, checkEmailCode, choosePassword, needsPassword, sendEmailCode } from '../signIn';
 
@@ -103,4 +105,27 @@ it('shows the artist with the verified date, and without it on a server that can
   await expect(fetchSongArtist('a')).resolves.toMatchObject({ name: 'riya', verified: true, verifiedOn: '2026-12-12', fans: 7, friends: 3, plays: 50 });
   date = { data: null, error: { message: 'Could not find the function' } };
   await expect(fetchSongArtist('a')).resolves.toMatchObject({ verified: true, verifiedOn: null });
+});
+
+it('adds up likes and reposts over every page of a song\'s posts, and fails whole', async () => {
+  const full = Array.from({ length: 1000 }, () => ({ likes_count: 1, reposts_count: 0 }));
+  mockRange
+    .mockResolvedValueOnce({ data: full, error: null })
+    .mockResolvedValueOnce({ data: [{ likes_count: 5, reposts_count: 2 }], error: null });
+  await expect(fetchSongReactions('t')).resolves.toEqual({ likes: 1005, reposts: 2 });
+  expect(mockRange.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+  mockRange.mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+  await expect(fetchSongReactions('t')).rejects.toThrow('offline');
+});
+
+it('asks the server for a search, and opens a found song the list did not have', async () => {
+  const song = (id: string) => ({ track_id: id });
+  mockRpc.mockImplementation(async (_: string, a: { p_search: string | null }) => ({ data: [song(a.p_search ? 'new' : 'old')], error: null }));
+  const source = liveSource();
+  await source.songs();
+  await expect(source.song('new')).resolves.toBeUndefined();
+  await expect(source.songs('ne')).resolves.toEqual([song('new')]);
+  await expect(source.song('new')).resolves.toEqual(song('new'));
+  await expect(source.song('old')).resolves.toEqual(song('old'));
+  expect(mockRpc.mock.calls.map(c => c[1].p_search)).toEqual([null, 'ne']);
 });

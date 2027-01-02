@@ -59,6 +59,8 @@ export type SongArtist = {
   plays: number;
 };
 
+export type SongReactions = { likes: number; reposts: number };
+
 export type SongDates = {
   prices: Prices;
   /** The artist can take several sponsors for the same ad and day. */
@@ -111,15 +113,15 @@ export const registerSponsor = (d: CompanyDetails) => call<string>('sponsor_regi
 export const updateSponsor = (d: CompanyDetails) => call<void>('sponsor_update_account', companyArgs(d));
 
 const PAGE = 100;
-/** Searching and sorting happen on the page, so it holds every song, up to this many. */
+/** Filters and sorting happen on the page, so it holds every song it lists, up to this many. */
 export const MAX_SONGS = 2000;
 
-/** Songs that can be booked, most played first. */
-export async function fetchSongs(): Promise<SponsorSong[]> {
+/** Songs that can be booked, most played first. The server searches song and artist names. */
+export async function fetchSongs(search = ''): Promise<SponsorSong[]> {
   const all = new Map<string, SponsorSong>();
   for (let offset = 0; offset < MAX_SONGS; offset += PAGE) {
     const page = await call<SponsorSong[]>('sponsor_songs', {
-      p_search: null,
+      p_search: search || null,
       p_limit: PAGE,
       p_offset: offset,
     });
@@ -160,6 +162,30 @@ export async function fetchSongArtist(id: string): Promise<SongArtist | null> {
     songs: totals.tracks,
     plays: totals.plays,
   };
+}
+
+const REACTIONS_PAGE = 1000;
+
+/**
+ * Likes and reposts on the upload and on its reposts, as plays and comments are counted.
+ * Likes on a repost shared with friends only are missing: a sponsor cannot read that repost.
+ */
+export async function fetchSongReactions(trackId: string): Promise<SongReactions> {
+  const sum = { likes: 0, reposts: 0 };
+  for (let from = 0; ; from += REACTIONS_PAGE) {
+    const { data, error } = await supabase
+      .from('posts')
+      .select('likes_count, reposts_count')
+      .eq('track_id', trackId)
+      .order('id')
+      .range(from, from + REACTIONS_PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const p of data) {
+      sum.likes += p.likes_count ?? 0;
+      sum.reposts += p.reposts_count ?? 0;
+    }
+    if (data.length < REACTIONS_PAGE) return sum;
+  }
 }
 
 export const fetchSongDates = (trackId: string) =>

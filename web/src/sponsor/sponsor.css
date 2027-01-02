@@ -814,3 +814,17 @@ button.p-play {
   font-size: 17px;
   font-weight: 600;
 }
+
+/* ── Searching songs ────────────────────────────────────────────────────── */
+
+.s-results[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+/* A failed load inside a card is not a second card. */
+.d-card .d-card[role='alert'] {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}

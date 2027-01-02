@@ -1,10 +1,10 @@
 import { Avatar } from '../components/Avatar';
 import { Card, ErrorState, LoadingRows, StatusLabel } from '../dash/parts';
 import { useLoad } from '../dash/useLoad';
-import { formatDate } from '../format';
 import { dayText } from '../sponsorship/days';
 import type { SongArtist, SponsorSong } from './api';
 import { useSponsor } from './data';
+import { indiaDay } from './rules';
 
 /** Who made the song, as their profile in the app shows them. */
 export function ArtistCard({ song }: { song: SponsorSong }) {
@@ -71,7 +71,7 @@ function About({ artist: a, demo }: { artist: SongArtist; demo: boolean }) {
         {a.joined && (
           <div>
             <dt>On Livil since</dt>
-            <dd>{formatDate(a.joined)}</dd>
+            <dd>{dayText(indiaDay(a.joined))}</dd>
           </div>
         )}
       </dl>

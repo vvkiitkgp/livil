@@ -134,13 +134,18 @@ export function lowestPrice(prices: Prices, option: SongFilter['option'] = ''): 
   return all.length > 0 ? Math.min(...all) : null;
 }
 
-export function filterSongs(songs: readonly SponsorSong[], f: SongFilter): SponsorSong[] {
-  const words = f.search.trim().toLowerCase();
+/** What the server's search does, for the guide's example songs. */
+export function searchSongs(songs: readonly SponsorSong[], search: string): SponsorSong[] {
+  const words = search.trim().toLowerCase();
+  return songs.filter(s => `${s.title}\n${s.artist_name}\n${s.artist_username}`.toLowerCase().includes(words));
+}
+
+/** Everything but the search, which the server does. */
+export function filterSongs(songs: readonly SponsorSong[], f: Omit<SongFilter, 'search'>): SponsorSong[] {
   return songs.filter(s => {
     if (f.kind && s.media_kind !== f.kind) return false;
     const price = lowestPrice(s.prices, f.option);
-    if (price === null || (f.max && price > Number(f.max))) return false;
-    return !words || `${s.title}\n${s.artist_name}\n${s.artist_username}`.toLowerCase().includes(words);
+    return price !== null && (!f.max || price <= Number(f.max));
   });
 }
 
