@@ -20,6 +20,7 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { pick, keepLocalCopy, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker';
 
+import { isLandscape } from '../../utils/videoFrame';
 import MediaPlayer, { type MediaPlayerHandle, type MediaShape } from '../../components/MediaPlayer';
 import WaveformScrubber, { SCRUBBER_LABEL_PULL } from '../../components/WaveformScrubber';
 import { usePlayback } from '../../contexts/PlaybackContext';
@@ -328,6 +329,10 @@ export default function UploadScreen() {
   // seconds — so we can persist duration_seconds at upload (feed/profile cards
   // read it to show the track length before the post is ever played).
   const [previewDurationSec, setPreviewDurationSec] = useState<number | null>(null);
+  // The picked video's size, from the same onLoad. Saved with the post so the full-screen
+  // player knows its shape before it loads.
+  const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
+  const landscapeVideo = videoSize != null && isLandscape(videoSize.width / videoSize.height);
   const [previewPositionSec, setPreviewPositionSec] = useState(0);
   const previewRef = useRef<MediaPlayerHandle>(null);
   // True for the length of a scrub swipe. While it is set the FINGER owns the
@@ -422,6 +427,7 @@ export default function UploadScreen() {
   useEffect(() => {
     setPreviewPaused(true);
     setPreviewDurationSec(null);
+    setVideoSize(null);
     setPreviewPositionSec(0);
   }, [mode, previewMediaUri]);
 
@@ -1029,6 +1035,7 @@ export default function UploadScreen() {
             video: video!,
             cover: cover ?? undefined,
             thumbnail: thumbnail!,
+            videoSize,
             uploaderRoles,
             collaborators,
             tags,
@@ -1112,7 +1119,7 @@ export default function UploadScreen() {
       setPendingMatch(null);
       setSubmitting(false);
     }
-  }, [missing, previewDurationSec, mode, title, description, audio, cover, uploaderRoles, collaborators, tags, grantedStreaming, askAboutMatch, video, thumbnail, selectedAlbum, studio, studioFile, openedDraftId, owner]);
+  }, [missing, previewDurationSec, videoSize, mode, title, description, audio, cover, uploaderRoles, collaborators, tags, grantedStreaming, askAboutMatch, video, thumbnail, selectedAlbum, studio, studioFile, openedDraftId, owner]);
 
   // Post's one automatic retry. Through a ref, so the timer always runs the current form.
   // Only on the Preview page, where its progress is shown — never behind the steps.
@@ -1297,6 +1304,7 @@ export default function UploadScreen() {
         onTogglePaused={() => setPreviewPaused(p => !p)}
         onProgress={handlePreviewProgress}
         onLoaded={setPreviewDurationSec}
+        onNaturalSize={setVideoSize}
         onEnded={handlePreviewEnded}
         visible
         pauseWhenOffScreen={false}
@@ -1721,9 +1729,9 @@ export default function UploadScreen() {
         onOpen={() => setPreviewPaused(p => !p)}
       />
       {mode === 'video' && previewMedia ? (
-        // Videos only: what full screen does to the picture. The player fills the screen
-        // with the video and crops the edges, and listeners tap and pinch to zoom out to
-        // the whole frame — worth seeing before posting. A song's full screen is just its
+        // Videos only: what full screen does to the picture. A tall video fills the screen
+        // with its edges cropped and a landscape one shows its full width, and listeners tap
+        // and pinch to go between the two — worth seeing before posting. A song's full screen is just its
         // cover, which the card above already shows.
         <View style={styles.fsSection}>
           <Text style={styles.fsTitle}>How it looks in full screen</Text>
@@ -1737,6 +1745,7 @@ export default function UploadScreen() {
             onTogglePaused={() => setPreviewPaused(p => !p)}
             onProgress={handlePreviewProgress}
             onLoaded={s => setPreviewDurationSec(prev => prev ?? s)}
+            onNaturalSize={setVideoSize}
             onEnded={handlePreviewEnded}
             onPinchingChange={setPinching}
             playerRef={previewRef}
@@ -1744,9 +1753,11 @@ export default function UploadScreen() {
           {/* Icons beside the text, never inside it — they are SVGs (CLAUDE.md). */}
           <View style={styles.fsCaptionRow}>
             <Icon name="handTap" size={16} color={COLORS.purpleLight} />
-            <Icon name="zoomOut" size={16} color={COLORS.purpleLight} />
+            <Icon name={landscapeVideo ? 'zoomIn' : 'zoomOut'} size={16} color={COLORS.purpleLight} />
             <Text style={styles.fsCaption}>
-              Listeners can tap and pinch to zoom out and see the whole video.
+              {landscapeVideo
+                ? 'Listeners can tap and pinch to zoom in until it fills the screen.'
+                : 'Listeners can tap and pinch to zoom out and see the whole video.'}
             </Text>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -46,6 +46,9 @@ import CollabAvatar from './CollabAvatar';
 import UsernameBadges from './UsernameBadges';
 import QueueList from './QueueList';
 import { resolveAuthorDisplay } from '../utils/authorDisplay';
+import { isLandscape, landscapeRestOffset, restOffsetAtScale } from '../utils/videoFrame';
+import { fetchVideoSize } from '../../shared/services/videoSize';
+import { supabase } from '../../lib/supabase';
 import { usePlayback, type NowPlayingInfo } from '../contexts/PlaybackContext';
 import { fetchTrackCollaborators, type TrackCollaboratorInfo } from '../services/tracks';
 import { fetchAlbumForTrack, type AlbumForTrack } from '../services/albums';
@@ -1145,11 +1148,12 @@ export default function FullScreenPlayer() {
   const videoGateRef = useRef(false);
 
   // ── Clean-view / pinch-zoom (video only) ──────────────────────────────────
-  // The muted frame loads the full track and renders resizeMode="cover" by
-  // default (the beautiful full-height look). To let the user pinch OUT to full
-  // width we switch the base to resizeMode="contain" once the aspect ratio is
-  // known (from onLoad) and apply a Reanimated scale transform: contain+scale
-  // (coverScale) is pixel-identical to cover, so the default look is unchanged.
+  // The muted frame loads the full track and renders resizeMode="cover" until the
+  // aspect ratio is known (saved on the track at upload, else from onLoad), then
+  // "contain" under a Reanimated scale transform: contain+scale(coverScale) is
+  // pixel-identical to cover. At rest a TALL video sits at coverScale (the beautiful
+  // full-height look) and a LANDSCAPE one at 1: its full width, its middle a third of
+  // the way down so the song name never covers it (src/utils/videoFrame.ts).
   // In clean view the user pinches scale ∈ [1 (contain/full-width), coverScale
   // (cover/full-height)] and pans within the cropped bounds. ALL of this is
   // compositing-only — it never touches positionRef, seek, drift, or the buffer
@@ -1161,6 +1165,8 @@ export default function FullScreenPlayer() {
   const savedPanX  = useSharedValue(0);
   const savedPanY  = useSharedValue(0);
   const coverScaleSV = useSharedValue(1);   // cover-equivalent scale (zoom-in max)
+  const restScaleSV = useSharedValue(1);    // scale the video rests at
+  const restOffsetSV = useSharedValue(0);   // landscape: how far above the middle @ scale 1
   const dispWSV    = useSharedValue(SCREEN_W); // contain-fitted width  @ scale 1
   const dispHSV    = useSharedValue(SCREEN_H); // contain-fitted height @ scale 1
   // UI-thread mirrors of React state so the (stable, built-once) gesture tree
@@ -1169,9 +1175,28 @@ export default function FullScreenPlayer() {
   const immersiveSV = useSharedValue(false);
   const panelOpenSV = useSharedValue(false);
   const isVideoSV   = useSharedValue(false);
-  // resizeMode stays "cover" until the aspect ratio is known, then flips to
-  // "contain" the same instant zoomScale becomes coverScale — no letterbox flash.
-  const [aspectKnown, setAspectKnown] = useState(false);
+  // Width / height. null until known: resizeMode stays "cover", then flips to "contain"
+  // the same instant zoomScale becomes the resting scale — no letterbox flash.
+  const [videoAspect, setVideoAspect] = useState<number | null>(null);
+  const applyAspect = useCallback((vAR: number) => {
+    const screenAR = SCREEN_W / SCREEN_H;
+    // contain-fitted dimensions within the screen @ scale 1
+    const dispW = vAR > screenAR ? SCREEN_W : SCREEN_H * vAR;
+    const dispH = vAR > screenAR ? SCREEN_W / vAR : SCREEN_H;
+    // scale that takes the contain fit up to a full cover (clamped for safety)
+    const cover = Math.min(Math.max(vAR > screenAR ? vAR / screenAR : screenAR / vAR, 1), 4);
+    const rest = isLandscape(vAR) ? 1 : cover;
+    dispWSV.value = dispW;
+    dispHSV.value = dispH;
+    coverScaleSV.value = cover;
+    restScaleSV.value = rest;
+    // Setting this the same tick we flip to "contain" keeps the switch invisible.
+    zoomScale.value = rest;
+    savedScale.value = rest;
+    panX.value = 0; panY.value = 0;
+    savedPanX.value = 0; savedPanY.value = 0;
+    setVideoAspect(vAR);
+  }, [dispWSV, dispHSV, coverScaleSV, restScaleSV, zoomScale, savedScale, panX, panY, savedPanX, savedPanY]);
 
   useEffect(() => { immersiveSV.value = isImmersive; }, [isImmersive, immersiveSV]);
   useEffect(() => { panelOpenSV.value = activeTab !== null; }, [activeTab, panelOpenSV]);
@@ -1181,16 +1206,33 @@ export default function FullScreenPlayer() {
 
   // Reset all zoom/clean-view state on every track change. Force-exits clean view
   // (so a video→audio advance can't strand the user in a controls-hidden view)
-  // and clears the stale aspect ratio so the new track re-derives coverScale on
-  // its onLoad — back to cover until then, never a wrong-aspect pop.
+  // and clears the stale aspect ratio so the new track finds its own — back to cover
+  // until then, never a wrong-aspect pop.
   useEffect(() => {
     setImmersive(false);
-    setAspectKnown(false);
+    setVideoAspect(null);
     zoomScale.value = 1; panX.value = 0; panY.value = 0;
     savedScale.value = 1; savedPanX.value = 0; savedPanY.value = 0;
-    coverScaleSV.value = 1; dispWSV.value = SCREEN_W; dispHSV.value = SCREEN_H;
+    coverScaleSV.value = 1; restScaleSV.value = 1; restOffsetSV.value = 0;
+    dispWSV.value = SCREEN_W; dispHSV.value = SCREEN_H;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowPlaying?.postId]);
+
+  // The size saved at upload, asked for as the video opens so its shape is known before
+  // the file has loaded. By trackId, never through the feed (like waveform peaks). The
+  // video's own size (handleFrameLoad) wins if it arrives first.
+  const needsSavedSize =
+    isFullScreenOpen && nowPlaying?.mediaKind === 'video' && videoAspect === null;
+  const videoTrackId = nowPlaying?.trackId;
+  const videoPostId = nowPlaying?.postId;
+  useEffect(() => {
+    if (!needsSavedSize || !videoTrackId) { return; }
+    let cancelled = false;
+    fetchVideoSize(supabase, videoTrackId).then(size => {
+      if (!cancelled && size) { applyAspect(size.width / size.height); }
+    });
+    return () => { cancelled = true; };
+  }, [needsSavedSize, videoTrackId, videoPostId, applyAspect]);
 
   // Controls hide/show (RN Animated, native driver).
   // 1 = controls shown, 0 = clean view. Header + credits slide up, the bottom
@@ -1259,7 +1301,7 @@ export default function FullScreenPlayer() {
   const videoZoomStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: panX.value },
-      { translateY: panY.value },
+      { translateY: panY.value + restOffsetAtScale(restOffsetSV.value, zoomScale.value, coverScaleSV.value) },
       { scale: zoomScale.value },
     ],
   }));
@@ -1369,11 +1411,11 @@ export default function FullScreenPlayer() {
       ]).start();
     } else {
       setActiveTab(null);
-      // Reset zoom/pan to the default full-height framing (masked by the converge
+      // Reset zoom/pan to the resting framing (masked by the converge
       // animation) so re-opening the same track never starts mid-zoom.
-      zoomScale.value = coverScaleSV.value;
+      zoomScale.value = restScaleSV.value;
       panX.value = 0; panY.value = 0;
-      savedScale.value = coverScaleSV.value;
+      savedScale.value = restScaleSV.value;
       savedPanX.value = 0; savedPanY.value = 0;
       // Phase 1 (80 ms): quick bounce up.
       // Phase 2 (350 ms): converge — Y moves toward the floating player, scale shrinks to dot.
@@ -1627,30 +1669,14 @@ export default function FullScreenPlayer() {
 
     // Derive the cover-equivalent scale + contain-fitted size from the video's
     // natural (already display-oriented on both platforms — DO NOT swap by
-    // orientation) dimensions. Until this runs, resizeMode stays "cover".
+    // orientation) dimensions.
     const nw = data.naturalSize?.width ?? 0;
     const nh = data.naturalSize?.height ?? 0;
     if (nw > 0 && nh > 0) {
-      const vAR = nw / nh;
-      const screenAR = SCREEN_W / SCREEN_H;
-      // contain-fitted dimensions within the screen @ scale 1
-      const dispW = vAR > screenAR ? SCREEN_W : SCREEN_H * vAR;
-      const dispH = vAR > screenAR ? SCREEN_W / vAR : SCREEN_H;
-      // scale that takes the contain fit up to a full cover (clamped for safety)
-      const cover = Math.min(Math.max(vAR > screenAR ? vAR / screenAR : screenAR / vAR, 1), 4);
-      dispWSV.value = dispW;
-      dispHSV.value = dispH;
-      coverScaleSV.value = cover;
-      // Default look = full height (cover-equivalent). Setting this the same tick
-      // we flip aspectKnown→contain keeps the switch pixel-identical to cover.
-      zoomScale.value = cover;
-      savedScale.value = cover;
-      panX.value = 0; panY.value = 0;
-      savedPanX.value = 0; savedPanY.value = 0;
-      setAspectKnown(true);
-      console.log(`[LIVIL][FS] aspect ${nw}x${nh} vAR=${vAR.toFixed(3)} coverScale=${cover.toFixed(3)} disp=${dispW.toFixed(0)}x${dispH.toFixed(0)}`);
+      applyAspect(nw / nh);
+      console.log(`[LIVIL][FS] video ${nw}x${nh}`);
     }
-  }, [positionRef, dispWSV, dispHSV, coverScaleSV, zoomScale, savedScale, panX, panY, savedPanX, savedPanY]);
+  }, [positionRef, applyAspect]);
 
   // On each frame tick, correct drift against the engine's position. We do NOT
   // call updatePosition — GAP's hidden <Video> is the source of truth; this just
@@ -1726,7 +1752,7 @@ export default function FullScreenPlayer() {
   // hides the edges of the artwork. Instead the card takes the ARTWORK'S OWN
   // proportions and is scaled up until it hits the band between the header and
   // the title block, or the side padding — whichever it reaches first. Video is
-  // untouched: it keeps the full-bleed frame and its pinch/pan clean view.
+  // separate: see "Landscape video" below and the pinch/pan clean view.
   const artTop = safeTop + HEADER_H + ART_GAP_TOP;
   const artBottomEdge = bottomInfoBottom + bottomInfoH + ART_GAP_BOTTOM;
   const artBandH = Math.max(160, SCREEN_H - artTop - artBottomEdge);
@@ -1738,6 +1764,21 @@ export default function FullScreenPlayer() {
   const artH = Math.floor(artW / (artAR ?? 1));
   // The no-artwork placeholder has no intrinsic shape of its own — square it.
   const artSide = Math.min(artMaxW, artBandH);
+  // ── Landscape video ───────────────────────────────────────────────────────
+  // The title block's height is measured, so this settles with it (a 2-line title).
+  const landscapeOffset = videoAspect !== null && isLandscape(videoAspect)
+    ? landscapeRestOffset({
+        aspect: videoAspect,
+        screenW: SCREEN_W,
+        screenH: SCREEN_H,
+        top: safeTop + HEADER_H,
+        bottom: SCREEN_H - artBottomEdge,
+      })
+    : 0;
+  // Before paint, so the first frame is already in place.
+  useLayoutEffect(() => {
+    restOffsetSV.value = landscapeOffset;
+  }, [landscapeOffset, restOffsetSV]);
   // Clean-view control hide: top group (header/credits) slides fully above the
   // status bar, bottom group (info/seek/actions) slides down off-screen; both
   // fade via controlsAnim (opacity). pointerEvents is flipped to 'none' on each
@@ -1789,7 +1830,7 @@ export default function FullScreenPlayer() {
           // (pan + scale, UI-thread). The wrapper owns ITS transform; the outer
           // container owns its open/close burst transform — different nodes, no
           // conflict. resizeMode is "cover" until the aspect ratio is known, then
-          // "contain" (+ scale=coverScale, pixel-identical to cover → no flash).
+          // "contain" at the resting scale (see "Clean-view / pinch-zoom").
           <Reanimated.View style={[StyleSheet.absoluteFill, videoZoomStyle]}>
           <Video
             ref={videoRef}
@@ -1801,7 +1842,7 @@ export default function FullScreenPlayer() {
             // stand in, and on a slow load it read as a still image that
             // suddenly started moving (owner, 2026-11-10).
             style={styles.video}
-            resizeMode={aspectKnown ? 'contain' : 'cover'}
+            resizeMode={videoAspect !== null ? 'contain' : 'cover'}
             // Follow the engine's play/pause: activePostId is the post GAP is
             // actively playing (null when paused). No local fsPaused state.
             paused={activePostId !== nowPlaying.postId}

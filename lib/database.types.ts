@@ -2073,7 +2073,9 @@ export type Database = {
           transcode_status: string | null
           transcoded_at: string | null
           uploader_id: string
+          video_height: number | null
           video_url: string | null
+          video_width: number | null
           waveform_peaks: Json | null
         }
         Insert: {
@@ -2099,7 +2101,9 @@ export type Database = {
           transcode_status?: string | null
           transcoded_at?: string | null
           uploader_id: string
+          video_height?: number | null
           video_url?: string | null
+          video_width?: number | null
           waveform_peaks?: Json | null
         }
         Update: {
@@ -2125,7 +2129,9 @@ export type Database = {
           transcode_status?: string | null
           transcoded_at?: string | null
           uploader_id?: string
+          video_height?: number | null
           video_url?: string | null
+          video_width?: number | null
           waveform_peaks?: Json | null
         }
         Relationships: [

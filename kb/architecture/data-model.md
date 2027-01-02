@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-Reconstructed from 189 migration(s) in `supabase/migrations/`.
+Reconstructed from 190 migration(s) in `supabase/migrations/`.
 
 ## ⚠️ This schema is incomplete
 
@@ -1642,6 +1642,8 @@ RLS enabled · defined in `00000000000000_baseline_schema.sql`
 | `transcode_error` | `text` | `20261115000000_tracks_transcode_renditions.sql` |
 | `original_media_url` | `text` | `20261115000000_tracks_transcode_renditions.sql` |
 | `made_with_livil` | `boolean not null default false` | `20261118000000_tracks_made_with_livil.sql` |
+| `video_width` | `integer` | `20270104000000_tracks_video_size.sql` |
+| `video_height` | `integer` | `20270104000000_tracks_video_size.sql` |
 
 **Indexes**
 
