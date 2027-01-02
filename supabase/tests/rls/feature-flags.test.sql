@@ -105,7 +105,7 @@ select pg_temp.assert('6e  … nor about one flag', pg_temp.allows($q$select pub
 reset role;
 
 -- ── 7. Deleting an account ──────────────────────────────────────────────────
-delete from public.profiles where id = 'f1000000-0000-0000-0000-000000000001';
+delete from auth.users where id = 'f1000000-0000-0000-0000-000000000001';
 select pg_temp.assert('7   a deleted tester leaves the list', (select count(*) = 0 from public.feature_testers), true);
 
 rollback;

@@ -11,6 +11,8 @@ export const FEATURES = [
   'people_row',
   /** The notification bell and its page in the web studio. */
   'web_notifications',
+  /** Song sponsorships: the sponsor and artist dashboards (ADR-0039). The server checks it too. */
+  'sponsorships',
 ] as const satisfies readonly string[];
 
 export type Feature = (typeof FEATURES)[number];

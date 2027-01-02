@@ -320,6 +320,19 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -f supabase/tests/rls/recommendation-audio-pilot.test.sql
 
+      # Sponsorships (ADR-0039), on a copy of the database: the race test needs two real
+      # connections, so it commits. Before the blanket grants for the same reason as above.
+      - name: Sponsorship tests (rules, money and same-second races)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres -T postgres sponsorship_races
+          psql -h localhost -U postgres -d sponsorship_races -c 'alter database sponsorship_races set search_path = "$user", public, extensions'
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/sponsorships/rules.test.sql
+          psql -h localhost -U postgres -d sponsorship_races -v ON_ERROR_STOP=1 \
+            -v conn="host=localhost user=postgres password=postgres dbname=sponsorship_races" \
+            -f supabase/tests/sponsorships/races.test.sql
+
       - name: Grant table access to the app roles
         env:
           PGPASSWORD: postgres
