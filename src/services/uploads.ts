@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { keepLocalCopy } from '@react-native-documents/picker';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '../../lib/supabase';
+import { BACKEND } from '../../lib/env';
 import { canonicalContentType } from '../../shared/services/media';
 import { UploadNetworkError } from '../utils/uploadRecovery';
 import { subscribeToNetworkChange, type NetworkSnapshot } from './network';
@@ -82,6 +83,27 @@ export function tooLargeMessage(kind: TrackMediaKind): string {
     return `This audio file is over the ${limitMb} MB upload limit. Try a shorter or more compressed file.`;
   }
   return `This image is over the ${limitMb} MB upload limit. Try a smaller image.`;
+}
+
+/** LT1 is on Supabase's free plan, which caps every file at this, whatever the bucket allows. */
+const LT1_MAX_FILE_MB = 50;
+
+/**
+ * Copy for a file the SERVER refused as too big. Never names MAX_UPLOAD_BYTES: the file already
+ * passed that check, so a server with a lower limit turned it away (LT1 refused a 147 MB video
+ * on 2027-01-02 and the app said "over the 500 MB upload limit").
+ */
+export function refusedTooLargeMessage(
+  kind: TrackMediaKind,
+  bytes: number,
+  backend: 'prod' | 'lt1' = BACKEND.name,
+): string {
+  const what = kind === 'video' ? 'This video' : kind === 'audio' ? 'This audio file' : 'This image';
+  const size = bytes > 0 ? ` is ${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB, which` : '';
+  if (backend === 'lt1') {
+    return `${what}${size} is too big for the test server (LT1). It takes files up to ${LT1_MAX_FILE_MB} MB.`;
+  }
+  return `${what}${size} is too big to upload. Try a smaller file.`;
 }
 
 /**
@@ -240,6 +262,7 @@ function uploadFileUriWithProgress(
     // What the request is doing, for the logs and for which window applies.
     let phase: 'connecting' | 'sending' | 'answer' = 'connecting';
     let percent = 0;
+    let bodyBytes = 0;
     const startedAt = Date.now();
     let lastProgressAt = startedAt;
     // The caller's stop (a swapped or removed file) ends the request at once, instead of
@@ -300,6 +323,7 @@ function uploadFileUriWithProgress(
         );
       }
       if (event.lengthComputable && event.total > 0) {
+        bodyBytes = event.total;
         percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
         onProgress(Math.min(1, event.loaded / event.total));
         // React Native never fires `upload.onloadend` (its XHR dispatches only `progress` on
@@ -335,7 +359,7 @@ function uploadFileUriWithProgress(
         xhr.status === 413 ||
         /exceeded the maximum allowed|payload too large|entity too large/i.test(xhr.responseText)
       ) {
-        reject(new Error(tooLargeMessage(kind)));
+        reject(new Error(refusedTooLargeMessage(kind, bodyBytes)));
         return;
       }
       // The bucket's MIME allowlist refused the file. storage-api answers 400 with
