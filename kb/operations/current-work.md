@@ -111,4 +111,4 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
   (`slot_taken`, `not_found`), never text to show.
 - **On LT1 the job does not run by itself.** Run `select public.sponsorship_tick();` in its SQL editor to settle dates.
 - Tests: `supabase/tests/sponsorships/`. A new function must keep the lock order in ADR-0039, and add itself to the list.
-- Applied to LT1 on 2027-01-02. **Next:** test there, apply to production, then merge (pull request 380).
+- Applied to LT1 and production on 2027-01-02 (pull request 380). **Next:** the dashboards, then showing ads in the app.
