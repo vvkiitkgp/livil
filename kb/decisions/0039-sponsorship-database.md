@@ -14,7 +14,7 @@ related_adrs: [ADR-0004, ADR-0015, ADR-0038]
 
 | | |
 |---|---|
-| **Status** | **Proposed**, awaiting human ratification. No migration is written before it |
+| **Status** | **Accepted** by the owner, 2027-01-02. Built in `20270103000000` to `20270103030000`; applied when the pull request merges |
 | **Date** | 2027-01-02 |
 | **Domain** | data, security |
 | **Decided by** | Board debate: principal-data, principal-security, adversarial-critic; moderated by the chief-architect. Not routed: client, platform, playback, realtime (no player, push, Jam or native change here). The critic *partially refuted* the first consensus and, in a closing pass, found no blocker in the revision; its remaining fixes are included here |
