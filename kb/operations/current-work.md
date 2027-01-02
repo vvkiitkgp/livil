@@ -113,9 +113,9 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
 - **Not built:** Livil's page for checking ads (until then, `sponsorship_ops_review` in the SQL editor), showing ads in
   the app, letting listeners load ad files, counting results, adding or withdrawing money.
 - **When an artist was verified:** award dates are closed to clients. `sponsor_artist_verified_on` (`20270105000000`) opens the day of
-  the Verified badge only, to sponsors with premium. On LT1 since 2027-01-02, not in production; the page leaves the date out there.
+  the Verified badge only, to sponsors with premium. On LT1 and in production since 2027-01-02.
 - **A song's last 30 days:** `sponsor_song_plays` (`20270105010000`) gives plays and different listeners per day, without the artist's
-  own plays, so it can be lower than the song's total. On LT1 since 2027-01-02, not in production; the page hides the chart there.
+  own plays, so it can be lower than the song's total. On LT1 and in production since 2027-01-02.
 - **Calling it:** the web app uses only the functions the last migration lists. `sponsor_me()` is null for anyone who is not a
   sponsor, and a sponsor has **no profile**, so check it before anything that expects one. Errors are short codes
   (`slot_taken`, `not_found`), never text to show.
