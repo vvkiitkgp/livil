@@ -26,6 +26,11 @@
 // and a new tap replaces any pick whose sheet is no longer on screen. `picker` identifies the
 // current pick: callbacks from a replaced one are ignored.
 //
+// An item that is not on the phone yet (iCloud, or Photos still processing it) can sit at 0% for
+// good with no error: seen on an iPhone on 2027-01-02, for HEIC, JPEG and generic image requests
+// alike. A load that makes no progress for kStallSeconds is given up with the code E_NOT_READY,
+// which the JS side words for the user (src/native/photoPicker.ts).
+//
 // A plain legacy bridge module, like LivilStudioFiles.m (TurboModule interop under the New
 // Architecture). iOS only; Android keeps the image-crop-picker gallery. JS side:
 // src/native/photoPicker.ts.
@@ -39,6 +44,8 @@
 
 static NSString *const kPickPrefix = @"livil-pick-";
 static const NSTimeInterval kPresentCheckSeconds = 1.5;
+static const NSTimeInterval kStallSeconds = 12;
+static const NSTimeInterval kProgressCheckSeconds = 2;
 
 @interface LivilPhotoPicker : NSObject <RCTBridgeModule, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate>
 @property (nonatomic, copy) RCTPromiseResolveBlock pendingResolve;
@@ -53,6 +60,7 @@ static const NSTimeInterval kPresentCheckSeconds = 1.5;
 @property (nonatomic, assign) BOOL ready;
 @property (nonatomic, strong) id readyResult;
 @property (nonatomic, copy) NSString *readyError;
+@property (nonatomic, copy) NSString *readyCode;
 @end
 
 @implementation LivilPhotoPicker
@@ -80,13 +88,15 @@ RCT_EXPORT_MODULE();
   RCTPromiseRejectBlock reject = self.pendingReject;
   id result = self.readyResult;
   NSString *error = self.readyError;
+  NSString *code = self.readyCode ?: @"E_PICK";
   self.pendingResolve = nil;
   self.pendingReject = nil;
   self.readyResult = nil;
   self.readyError = nil;
+  self.readyCode = nil;
   self.picker = nil;
   if (error && reject) {
-    reject(@"E_PICK", error, nil);
+    reject(code, error, nil);
   } else if (resolve) {
     resolve(result ?: [NSNull null]);
   }
@@ -107,6 +117,30 @@ RCT_EXPORT_MODULE();
     self.readyError = error;
     self.ready = YES;
     [self settleIfDone];
+  });
+}
+
+/** Gives up on `load` once it has made no progress for kStallSeconds. Main queue. */
+- (void)watchLoad:(NSProgress *)load
+              for:(PHPickerViewController *)picker
+     lastFraction:(double)lastFraction
+          stalled:(NSTimeInterval)stalled
+{
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kProgressCheckSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    // Settled, replaced, or the file has arrived and is being converted.
+    if (picker != self.picker || self.ready || load.isFinished) {
+      return;
+    }
+    double fraction = load.fractionCompleted;
+    NSTimeInterval idle = fraction > lastFraction ? 0 : stalled + kProgressCheckSeconds;
+    if (idle < kStallSeconds) {
+      [self watchLoad:load for:picker lastFraction:fraction stalled:idle];
+      return;
+    }
+    RCTLogWarn(@"[picker] the item made no progress for %.0fs (at %.0f%%), giving up", idle, fraction * 100);
+    self.readyCode = @"E_NOT_READY";
+    [self markReady:nil error:@"That item is not on this iPhone yet" for:picker];
+    [load cancel];
   });
 }
 
@@ -219,7 +253,7 @@ RCT_EXPORT_METHOD(pick:(NSDictionary *)options
   NSInteger maxSide = self.maxSide;
   CGFloat quality = self.quality;
   // The file URL is valid only inside this callback (a background queue): finish here.
-  [provider loadFileRepresentationForTypeIdentifier:type completionHandler:^(NSURL *url, NSError *loadError) {
+  NSProgress *load = [provider loadFileRepresentationForTypeIdentifier:type completionHandler:^(NSURL *url, NSError *loadError) {
     NSDictionary *picked = nil;
     NSString *error = nil;
     if (!url) {
@@ -231,6 +265,7 @@ RCT_EXPORT_METHOD(pick:(NSDictionary *)options
     }
     [self markReady:picked error:picked ? nil : error for:picker];
   }];
+  [self watchLoad:load for:picker lastFraction:load.fractionCompleted stalled:0];
 }
 
 + (NSURL *)tempFileWithExtension:(NSString *)ext
