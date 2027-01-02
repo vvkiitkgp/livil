@@ -6,6 +6,9 @@ create schema sptest;
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('sptest.uid', true), '')::uuid $$;
 grant usage on schema auth, sptest to authenticated, anon;
+-- As in production. CI gives clients their table access only after these tests.
+grant usage on schema public to authenticated, anon;
+grant select, insert, update on public.profiles to authenticated;
 
 -- Runs one statement as a signed-in client. Returns its value, or the error.
 create function sptest.try(p_uid uuid, p_sql text, p_role text default 'authenticated') returns text language plpgsql as $$
