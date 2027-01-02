@@ -185,6 +185,13 @@ returns boolean language sql immutable set search_path = public, pg_temp as $$
     when 'preroll' then true when 'notification' then true else false end;
 $$;
 
+-- What an artist offers on one song: {"cover": 30000, "notification": 0}. Null when nothing.
+create or replace function public.sponsorship_offers(p_track uuid, p_media_kind text)
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_object_agg(x.option, x.price_paise) from public.sponsorship_prices x
+   where x.track_id = p_track and x.price_paise is not null and public.sponsorship_option_fits(x.option, p_media_kind);
+$$;
+
 -- The caller's own sponsor account, or an error. A deleted login can hold a valid token for a
 -- while, so the account must still exist.
 create or replace function public.sponsorship_current_sponsor()
@@ -251,8 +258,9 @@ begin
   if not exists (select 1 from auth.users u where u.id = v_me and u.email_confirmed_at is not null) then
     raise exception 'confirm_email_first' using errcode = '42501';
   end if;
+  if not public.sponsorship_plain_text(p_company_name) then raise exception 'bad_company_name'; end if;
   if coalesce(btrim(p_contact_name), '') = '' then raise exception 'contact_name_missing'; end if;
-  if p_logo_path is not null and split_part(p_logo_path, '/', 1) <> v_me::text then
+  if p_logo_path is not null and not public.sponsorship_file_ok(p_logo_path, 'picture') then
     raise exception 'logo_not_yours' using errcode = '42501';
   end if;
   if nullif(btrim(p_website), '') is not null and not public.sponsorship_link_ok(btrim(p_website)) then
@@ -296,11 +304,17 @@ begin
   return v_id;
 end $$;
 
+-- No line breaks, invisible characters or ones that reorder text, so Livil reads what people will see.
+create or replace function public.sponsorship_plain_text(p_text text)
+returns boolean language sql immutable set search_path = public, pg_temp as $$
+  select coalesce(p_text !~ U&'[\0001-\001F\007F-\009F\200B-\200F\2028-\202E\2060-\2069\FEFF]', true);
+$$;
+
 -- https, a real host name (so no bare IP address), no user:password@ and no port.
 create or replace function public.sponsorship_link_ok(p_link text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
   select coalesce(char_length(p_link) <= 300
-    and p_link ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])([/?#][^\s<>"\\]*)?$', false);
+    and p_link ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])([/?#][!#-;=?-\[\]-~]*)?$', false);
 $$;
 
 create or replace function public.sponsor_update_account(
@@ -309,8 +323,9 @@ create or replace function public.sponsor_update_account(
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_id uuid := public.sponsorship_current_sponsor();
 begin
+  if not public.sponsorship_plain_text(p_company_name) then raise exception 'bad_company_name'; end if;
   if coalesce(btrim(p_contact_name), '') = '' then raise exception 'contact_name_missing'; end if;
-  if p_logo_path is not null and split_part(p_logo_path, '/', 1) <> auth.uid()::text then
+  if p_logo_path is not null and not public.sponsorship_file_ok(p_logo_path, 'picture') then
     raise exception 'logo_not_yours' using errcode = '42501';
   end if;
   if nullif(btrim(p_website), '') is not null and not public.sponsorship_link_ok(btrim(p_website)) then
@@ -378,6 +393,8 @@ revoke execute on function public.sponsorship_is_verified(uuid) from public, ano
 revoke execute on function public.sponsorship_artist_eligible(uuid) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_song_live(uuid) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_option_fits(text, text) from public, anon, authenticated, service_role;
+revoke execute on function public.sponsorship_plain_text(text) from public, anon, authenticated, service_role;
+revoke execute on function public.sponsorship_offers(uuid, text) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_link_ok(text) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_current_sponsor() from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_need_flag() from public, anon, authenticated, service_role;

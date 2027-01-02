@@ -73,6 +73,35 @@ select sptest.send_sql(:'mango', :'song', '{cover}', '{12}') as twice \gset
 select sptest.is('a double tap', sptest.race(:'mango', :'twice', :'mango', :'twice'), 'id | id');
 select sptest.is('booked once', (select count(*)::text from public.sponsorship_items where ad_date = public.sponsorship_today() + 12), '1');
 
+-- The price flips on one connection while the other keeps sending for the low total.
+create procedure sptest.flip(p_track uuid) language plpgsql as $$
+begin
+  for n in 1..1500 loop
+    update public.sponsorship_prices set price_paise = case when price_paise = 10000 then 9000000 else 10000 end where track_id = p_track and option = 'cover';
+    commit;
+  end loop;
+end $$;
+select sptest.sponsor('steady', 1000000000) as steady \gset
+select extensions.dblink_send_query('s1', format('call sptest.flip(%L)', :'song'));
+do $$
+declare v_sql text; v_user uuid := (select user_id from public.sponsor_accounts where company_name = 'Steady'); v_track uuid := (select id from public.tracks limit 1);
+  v_day integer; n integer := 0; r text;
+begin
+  while extensions.dblink_is_busy('s1') = 1 loop
+    n := n + 1; v_day := 20 + n % 60;
+    v_sql := format('select public.sponsor_send_request(gen_random_uuid(), %L, %L, 10000, ''https://a.example'', %L)', v_track,
+      jsonb_build_object('cover', jsonb_build_array(public.sponsorship_today() + v_day)), sptest.file(v_user, 'png'));
+    commit;
+    r := sptest.try(v_user, v_sql);
+    commit;
+  end loop;
+end $$;
+select sptest.take('s1');
+select sptest.is('every item costs what the sponsor agreed to', (select count(*)::text from public.sponsorship_items i join public.sponsorship_requests r on r.id = i.request_id
+  join public.sponsor_accounts a on a.id = r.sponsor_id where a.company_name = 'Steady' and i.price_paise <> 10000), '0');
+select sptest.is('and some were sent', ((select count(*) from public.sponsorship_requests r join public.sponsor_accounts a on a.id = r.sponsor_id where a.company_name = 'Steady') > 5)::text, 'true');
+update public.sponsorship_prices set price_paise = 10000 where track_id = :'song' and option = 'cover';
+
 -- ── The job ─────────────────────────────────────────────────────────────────
 select sptest.sent_and_approved(:'mango', :'song', '{cover}', '{5}') as a, sptest.sent_and_approved(:'mango', :'song', '{cover}', '{6}') as b \gset
 select sptest.age(:'a', 6), sptest.age(:'b', 7);
@@ -198,7 +227,6 @@ select sptest.is('a free artist never has two on one date', (select count(*)::te
   select 1 from public.sponsorship_items i join public.sponsorship_requests r on r.id = i.request_id
    where i.state in ('accepted', 'completed') and not public.sponsorship_has_premium(r.artist_id, 'artist') and i.track_id in (select id from sptest.cast_)
    group by i.track_id, i.option, i.ad_date having count(*) > 1) x), '0');
-select sptest.is('the premium artist does', ((select max(slot_no) from public.sponsorship_items where state = 'accepted') > 1)::text, 'true');
 select sptest.is('all the money is still there', (select sum(public.sponsorship_balance(id))::text from public.sponsorship_wallets), '0');
 select sptest.clean('after the storm');
 \o

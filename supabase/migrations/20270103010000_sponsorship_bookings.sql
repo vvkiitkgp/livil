@@ -259,6 +259,8 @@ begin
   if v_ok is not true then
     raise exception 'wrong wallets or state for %', new.reason;
   end if;
+  -- Sending holds the wallet's lock and has checked the total. This stops it if that is ever wrong.
+  if new.reason = 'hold' and public.sponsorship_balance(new.from_wallet) < new.amount_paise then raise exception 'not_enough_money'; end if;
   if new.reason <> 'hold' and not exists (select 1 from public.sponsorship_money m where m.item_id = new.item_id and m.reason = 'hold') then
     raise exception 'nothing was held for this date';
   end if;
@@ -370,6 +372,7 @@ declare
   v_wallet   uuid;
   v_id       uuid;
   v_total    bigint;
+  v_prices   jsonb;
   v_rows     integer;
   v_options  text[];
   v_days     date[];
@@ -383,6 +386,9 @@ begin
   if p_client_key is null or p_track_id is null or p_dates is null or jsonb_typeof(p_dates) <> 'object' then
     raise exception 'bad_request';
   end if;
+  -- Before any lock and before anything is stored: a huge text would hold up the artist's own deletion.
+  if octet_length(p_dates::text) > 20000 or greatest(char_length(p_link_url), char_length(p_picture_path), char_length(p_preroll_path),
+       char_length(p_message)) > 300 then raise exception 'bad_request'; end if;
   v_sent := jsonb_build_object('track', p_track_id, 'dates', p_dates, 'total', p_expected_total_paise, 'link', p_link_url,
     'picture', p_picture_path, 'preroll', p_preroll_path, 'ms', p_preroll_ms, 'message', p_message);
   select r.id, r.sent into v_found from public.sponsorship_requests r where r.sponsor_id = v_sponsor and r.client_key = p_client_key;
@@ -427,13 +433,10 @@ begin
     raise exception 'bad_date';
   end if;
   if (select count(*) <> count(distinct (x.o, x.d)) from unnest(v_options, v_days) x (o, d)) then raise exception 'bad_request'; end if;
-  if exists (select 1 from unnest(v_options) o where not public.sponsorship_option_fits(o, v_song.media_kind)
-               or not exists (select 1 from public.sponsorship_prices pr
-                               where pr.track_id = p_track_id and pr.option = o and pr.price_paise is not null)) then
-    raise exception 'option_not_offered';
-  end if;
-  select sum(pr.price_paise) into v_total from unnest(v_options) o
-    join public.sponsorship_prices pr on pr.track_id = p_track_id and pr.option = o;
+  -- Read once and used for the total and for every item: the artist can change a price at any moment.
+  v_prices := public.sponsorship_offers(p_track_id, v_song.media_kind);
+  if v_prices is null or exists (select 1 from unnest(v_options) o where not v_prices ? o) then raise exception 'option_not_offered'; end if;
+  select sum((v_prices ->> o)::bigint) into v_total from unnest(v_options) o;
   if v_total is distinct from p_expected_total_paise then raise exception 'price_changed'; end if;
   if v_total > 0 and not v_settings.paid_bookings_enabled then raise exception 'paid_off'; end if;
   if v_total > 0 and public.sponsorship_balance(v_wallet) < v_total then raise exception 'not_enough_money'; end if;
@@ -454,8 +457,8 @@ begin
   if ('preroll' = any (v_options)) <> (p_preroll_path is not null) or (p_preroll_path is null) <> (p_preroll_ms is null)
      or (p_preroll_path is not null and (p_preroll_ms not between 1000 and 10500
          or not public.sponsorship_file_ok(p_preroll_path, v_song.media_kind))) then raise exception 'bad_preroll'; end if;
-  v_message := nullif(btrim(regexp_replace(p_message, '[[:cntrl:]]+', ' ', 'g')), '');
-  if ('notification' = any (v_options)) <> (v_message is not null) or char_length(v_message) > 100 then raise exception 'bad_message'; end if;
+  v_message := nullif(btrim(p_message), '');
+  if not public.sponsorship_plain_text(v_message) or ('notification' = any (v_options)) <> (v_message is not null) or char_length(v_message) > 100 then raise exception 'bad_message'; end if;
 
   insert into public.sponsorship_requests (sponsor_id, artist_id, track_id, client_key, sent, song_title, song_cover_url,
       song_kind, artist_name, company_name, company_logo, company_site, link_url, picture_path, preroll_path, preroll_ms, message, created_at)
@@ -465,9 +468,8 @@ begin
       from public.sponsor_accounts a where a.id = v_sponsor
     returning id into v_id;
   insert into public.sponsorship_items (request_id, track_id, option, ad_date, price_paise, last_actor, last_cause)
-    select v_id, p_track_id, x.o, x.d, pr.price_paise, auth.uid(), 'sent'
+    select v_id, p_track_id, x.o, x.d, (v_prices ->> x.o)::bigint, auth.uid(), 'sent'
       from unnest(v_options, v_days) x (o, d)
-      join public.sponsorship_prices pr on pr.track_id = p_track_id and pr.option = x.o
      order by x.d, x.o;
   return v_id;
 end $$;
@@ -565,6 +567,7 @@ begin
     if not public.sponsorship_artist_eligible(v_me) then raise exception 'not_eligible' using errcode = '42501'; end if;
     select a.user_id into v_user from public.sponsor_accounts a join auth.users u on u.id = a.user_id where a.id = r.sponsor_id;
     if not found then raise exception 'sponsor_gone'; end if;
+    -- Today can still be accepted: the artist has until the day is over (owner, 2027-01-02).
     if (select count(*) from public.sponsorship_items x
          where x.request_id = r.id and x.id = any (v_accept) and x.state = 'pending' and x.ad_date >= v_today) <> cardinality(v_accept) then
       raise exception 'date_not_open';
@@ -625,12 +628,15 @@ end $$;
 -- A date the scheduled job would not decide.
 create or replace function public.sponsorship_ops_resolve_item(p_item_id uuid, p_pay_artist boolean, p_reason text)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_request uuid;
+declare
+  v_request uuid;
+  v_artist  uuid;
 begin
   perform public.sponsorship_need_ops();
   if p_pay_artist is null or nullif(btrim(p_reason), '') is null then raise exception 'reason_missing'; end if;
   select i.request_id into v_request from public.sponsorship_items i where i.id = p_item_id;
-  perform 1 from public.sponsorship_requests r where r.id = v_request for update;
+  select r.artist_id into v_artist from public.sponsorship_requests r where r.id = v_request for update;
+  if v_artist = auth.uid() then raise exception 'not_for_yourself' using errcode = '42501'; end if;
   update public.sponsorship_items i set needs_review = false, state = case when p_pay_artist then 'completed' else 'song_removed' end,
       last_actor = auth.uid(), last_cause = 'decided by Livil: ' || btrim(p_reason)
    where i.id = p_item_id and i.needs_review and i.state = 'accepted';

@@ -31,6 +31,9 @@ select sptest.is('a stranger''s star does not block registering',
 select sptest.is('the placeholder profile is gone', (select count(*)::text from public.profiles where id = :brand), '0');
 select sptest.is('registering twice is the same account', sptest.try(:brand, $$select public.sponsor_register('Other', 'X')$$),
   (select id::text from public.sponsor_accounts where user_id = :brand));
+select sptest.is('a logo from outside the folder', sptest.try(:brand, format($$select public.sponsor_update_account('Mango Lane', 'Asha', null, null, null, %L)$$, :brand || '/../../chat-media/x.png')), 'logo_not_yours');
+select sptest.is('a name with a line break', sptest.try(:brand, $$select public.sponsor_update_account(E'Livil\nOfficial', 'Asha')$$), 'bad_company_name');
+select sptest.is('a real update', sptest.try(:brand, format($$select public.sponsor_update_account('Mango Lane', 'Asha', null, 'https://mango.example/a?b=c#d', null, %L)$$, sptest.file(:brand, 'png'))), '');
 select sptest.is('a sponsor cannot make a profile', sptest.try(:brand, format($$insert into public.profiles (id, username) values (%L, 'sneaky')$$, :brand)),
   'a sponsor account cannot have a profile');
 select sptest.is('an existing user cannot be a sponsor', sptest.try(:'stranger', $$select public.sponsor_register('Nope', 'X')$$), 'already_on_livil');
@@ -96,10 +99,12 @@ select sptest.is('the same date twice', sptest.try(:brand, sptest.send_sql(:bran
 select sptest.is('a changed price', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{cover}', '{1}'), '30000', '100')), 'price_changed');
 select sptest.is('no link, no cover', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{cover}', '{1}'), '''https://brand.example/offer''', 'null')), 'bad_link');
 select sptest.is('bad link ' || l, sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{cover}', '{1}'), 'https://brand.example/offer', l)), 'bad_link')
-  from unnest(array['http://brand.example', 'javascript:alert(1)', 'https://127.0.0.1/x', 'https://a@evil.example', 'https://localhost', 'https://x.example/a b', 'https://x.example:8080/']) l;
+  from unnest(array['http://brand.example', 'javascript:alert(1)', 'https://127.0.0.1/x', 'https://a@evil.example', 'https://localhost', 'https://x.example/a b', 'https://x.example:8080/', 'https://x.example/<b>', U&'https://x.example/\202Egnp']) l;
 select sptest.is('someone else''s file', sptest.try(:brand, sptest.send_sql(:'stranger', :'song', '{cover}', '{1}')), 'bad_picture');
 select sptest.is('a file never uploaded', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{cover}', '{1}'), '.png', '.jpg')), 'bad_picture');
 select sptest.is('a notification needs words', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{notification}', '{1}'), '20% off today', ' ')), 'bad_message');
+select sptest.is('a huge message is refused before any lock', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{notification}', '{1}'), '20% off today', repeat(' ', 5000) || 'x')), 'bad_request');
+select sptest.is('no text that reads backwards', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{notification}', '{1}'), '20% off', U&'20\202E off')), 'bad_message');
 select sptest.is('at most 100 characters', sptest.try(:brand, replace(sptest.send_sql(:brand, :'song', '{notification}', '{1}'), '20% off today', repeat('x', 101))), 'bad_message');
 update public.sponsorship_settings set paid_bookings_enabled = false;
 select sptest.is('paid bookings off: refused', sptest.try(:brand, sptest.send_sql(:brand, :'song', '{cover}', '{1}')), 'paid_off');
@@ -227,6 +232,10 @@ select sptest.is('the open day goes back, the past one waits for Livil', sptest.
 select sptest.tick();
 select sptest.is('and is never decided by the job', (select string_agg(state || needs_review, ',' order by state) from public.sponsorship_items where request_id = :'lost'), 'acceptedtrue,song_removedfalse');
 select sptest.is('it is in the ops queue', sptest.try(sptest.ops(), $$select jsonb_array_length(public.sponsorship_ops_queue() -> 'undecided')$$), '1');
+insert into public.ops_users (user_id) values (:'meera');
+select sptest.is('not on your own money', sptest.try(:'meera', format('select public.sponsorship_ops_resolve_item(%L, true, ''mine'')',
+  (select id from public.sponsorship_items where request_id = :'lost' and needs_review))), 'not_for_yourself');
+delete from public.ops_users where user_id = :'meera';
 select sptest.is('Livil decides', sptest.try(sptest.ops(), format('select public.sponsorship_ops_resolve_item(%L, true, ''it ran'')',
   (select id from public.sponsorship_items where request_id = :'lost' and needs_review))), '');
 select sptest.is('paid', sptest.states(:'lost'), 'completed:1 song_removed:1');
@@ -296,6 +305,8 @@ select sptest.is('off: cancelling works', sptest.try(:brand, format('select publ
 select sptest.is('off: own requests stay readable', (sptest.try(:brand, 'select jsonb_array_length(public.sponsor_requests())')::int > 3)::text, 'true');
 select sptest.is('off: no uploads', sptest.try(:brand, format('select public.sponsorship_can_upload(%L)', :brand || '/' || gen_random_uuid() || '.png')), 'false');
 update public.app_switches set enabled = true where key = 'sponsorships';
+select sptest.is('too many unused files today', sptest.try(:brand, format('select public.sponsorship_can_upload(%L)', :brand || '/' || gen_random_uuid() || '.png')), 'false');
+update public.sponsorship_settings set max_unused_ad_files = 1000;
 select sptest.is('on: uploads into your own folder', sptest.try(:brand, format('select public.sponsorship_can_upload(%L)', :brand || '/' || gen_random_uuid() || '.png')), 'true');
 select sptest.is('not into another', sptest.try(:brand, format('select public.sponsorship_can_upload(%L)', gen_random_uuid() || '/' || gen_random_uuid() || '.png')), 'false');
 select sptest.is('no pages or drawings with scripts', sptest.try(:brand, format('select public.sponsorship_can_upload(%L)', :brand || '/' || gen_random_uuid() || '.svg')), 'false');

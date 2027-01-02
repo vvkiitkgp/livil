@@ -37,6 +37,10 @@ begin
      or split_part(p_name, '/', 1) <> v_me::text
      or exists (select 1 from public.profiles p where p.id = v_me and p.username_set) then return false; end if;
   if p_name !~ '\.(jpg|png|webp)$' and not public.sponsorship_has_premium(v_me, 'sponsor') then return false; end if;
+  -- Before there is an account, a logo and two more tries. Ever, because nobody can remove a file.
+  if not exists (select 1 from public.sponsor_accounts a where a.user_id = v_me) then
+    return (select count(*) from storage.objects o where o.bucket_id = 'sponsor-ads' and o.name like v_me::text || '/%') < 3;
+  end if;
   return (select count(*) from storage.objects o
            where o.bucket_id = 'sponsor-ads' and o.name like v_me::text || '/%' and o.created_at > now() - interval '24 hours'
              and not exists (select 1 from public.sponsor_accounts a join public.sponsorship_requests r on r.sponsor_id = a.id
@@ -80,13 +84,6 @@ begin
   perform public.sponsorship_current_sponsor();
   if not public.sponsorship_has_premium(auth.uid(), 'sponsor') then raise exception 'premium_needed' using errcode = '42501'; end if;
 end $$;
-
--- What an artist offers on one song: {"cover": 30000, "notification": 0}. Null when nothing.
-create or replace function public.sponsorship_offers(p_track uuid, p_media_kind text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
-  select jsonb_object_agg(x.option, x.price_paise) from public.sponsorship_prices x
-   where x.track_id = p_track and x.price_paise is not null and public.sponsorship_option_fits(x.option, p_media_kind);
-$$;
 
 -- Songs a sponsor can book, most played first.
 create or replace function public.sponsor_songs(p_search text default null, p_limit integer default 30, p_offset integer default 0)
@@ -289,7 +286,6 @@ revoke execute on function public.sponsorship_can_upload(text) from public, anon
 revoke execute on function public.sponsorship_can_read_file(text) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsor_me() from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_need_open_shop() from public, anon, authenticated, service_role;
-revoke execute on function public.sponsorship_offers(uuid, text) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsor_songs(text, integer, integer) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsor_song_dates(uuid) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_request_json(public.sponsorship_requests, text) from public, anon, authenticated, service_role;
