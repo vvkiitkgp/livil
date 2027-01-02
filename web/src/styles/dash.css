@@ -1,9 +1,8 @@
 /*
  * The light dashboard.
  *
- * `body.dash` is set by `useDashTheme()` while the signed-in shell is mounted. Everything here
- * is scoped to it, so the signed-out screens and /lt1, which share components and class names
- * with the dashboard, keep the dark look in `styles.css`.
+ * `body.dash` is set by `useDashTheme()`, on every page but /lt1. Everything here is scoped to
+ * it, so /lt1, which shares components and class names, keeps the dark look in `styles.css`.
  *
  * Two halves:
  *   1. The shared variables redefined for a light page. This alone moves every older class
@@ -21,7 +20,7 @@ html:has(body.dash) {
   background: #f7f7fa;
 }
 
-/* App.tsx's loading screen, when the dashboard comes next. */
+/* App.tsx's loading screen. */
 .dash-wait {
   min-height: 100vh;
   background: #f7f7fa;
@@ -232,6 +231,54 @@ body.dash {
 
 .field__help[data-error] {
   color: var(--error);
+}
+
+/* ── Sign-in, password reset, username ──────────────────────────────────── */
+
+.d-auth {
+  display: grid;
+  gap: 20px;
+  max-width: 472px;
+  margin: 0 auto;
+  padding: 32px 16px 56px;
+}
+
+.d-auth .d-brand {
+  padding: 0;
+}
+
+.d-auth h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.d-auth .card {
+  max-width: none;
+  border-radius: 12px;
+}
+
+.d-auth .card .btn,
+.d-auth .card .apple-btn {
+  border-radius: 8px;
+}
+
+/* Google's four colours stay on the outline; the label is dark on white. */
+.dash .btn--google,
+.dash .btn--google:hover:not([disabled]) {
+  color: var(--white);
+  background-image: linear-gradient(var(--surface), var(--surface)),
+    linear-gradient(135deg, #4285f4, #ea4335, #fbbc05, #34a853);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  border: 1.5px solid transparent;
+}
+
+/* Apple's "white with outline" style, which it asks for on light pages. */
+.dash .apple-btn {
+  height: 44px;
+  border: 1px solid #000;
 }
 
 /* ── Older pieces that hard-code a dark value ───────────────────────────── */
