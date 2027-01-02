@@ -1,0 +1,87 @@
+/* What both sponsorship dashboards share. Everything else comes from styles/dash.css. */
+
+.sp-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-option .d-icon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.sp-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+/* One grid for the wallet and the cards beside it. */
+.sp-wallet > .d-stats {
+  display: contents;
+}
+
+/* The one money box that stands out: a wallet with a flap, a stitched edge and a clasp. */
+.d-stat.sp-purse {
+  position: relative;
+  margin: 6px 0 0;
+  padding: 15px 19px;
+  border: 2px solid var(--good);
+  border-radius: 8px 8px 14px 14px;
+  box-shadow:
+    0 -6px 0 -4px var(--good-bg),
+    0 -6px 0 -2px var(--good);
+}
+
+.sp-purse::before,
+.sp-purse::after {
+  content: '';
+  position: absolute;
+  border: solid var(--good);
+  pointer-events: none;
+}
+
+.sp-purse::before {
+  inset: 3px;
+  border-width: 1px;
+  border-radius: 4px 4px 9px 9px;
+}
+
+.sp-purse::after {
+  top: 41px;
+  right: -2px;
+  width: 30px;
+  height: 28px;
+  border-width: 2px;
+  border-radius: 14px 0 0 14px;
+  background:
+    radial-gradient(circle at 11px 50%, var(--good) 0 3.5px, transparent 4px),
+    var(--good-bg);
+}
+
+.sp-purse dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-purse dt .d-icon {
+  flex: none;
+  color: var(--good);
+}
+
+.sp-purse dd:not(.d-stat__sub) {
+  padding-right: 22px;
+  color: var(--good);
+}
+
+.sp-purse dd[data-empty] {
+  color: var(--white);
+}
+
+@media (max-width: 680px) {
+  .d-stat.sp-purse {
+    padding: 13px;
+  }
+}
