@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-Reconstructed from 189 migration(s) in `supabase/migrations/`.
+Reconstructed from 193 migration(s) in `supabase/migrations/`.
 
 ## ⚠️ This schema is incomplete
 
@@ -31,7 +31,7 @@ review, or restore. Closing this requires a baseline schema dump.
 
 ## Tables defined in this repository
 
-71 table(s).
+83 table(s).
 
 ### `account_exit_feedback`
 
@@ -1104,6 +1104,7 @@ RLS enabled · defined in `00000000000000_baseline_schema.sql`
 - `trg_enforce_username_reservation` — before insert or update (`20260730000000_liv74_delete_messages_and_deletion_ledger.sql`)
 - `trg_profiles_redirect_last_seen` — before insert or update of last_seen_at (`20260925010000_last_seen_is_ops_only.sql`)
 - `trg_profiles_stamp_reposts_public` — before update of reposts_public (`20261019000000_reposts_audience.sql`)
+- `trg_profiles_refuse_sponsor` — before insert (`20270103000000_sponsorship_accounts.sql`)
 
 ### `profiles_private`
 
@@ -1300,6 +1301,262 @@ RLS enabled · defined in `20260808000000_search_result_taps.sql`
 
 - `search_result_taps_kind_created_idx` `(kind, created_at desc, entity_id)`
 - `search_result_taps_entity_user_idx` `(entity_id, user_id)`
+
+### `sponsor_accounts`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `user_id` | `uuid not null unique` |
+| `company_name` | `text not null check (char_length(btrim(company_name)) between 2 and 80)` |
+| `logo_path` | `text check (char_length(logo_path) <= 300)` |
+| `website` | `text check (char_length(website) <= 300)` |
+| `contact_name` | `text check (char_length(contact_name) <= 80)` |
+| `phone` | `text check (char_length(phone) <= 20)` |
+| `gst_number` | `text check (char_length(gst_number) <= 20)` |
+| `created_at` | `timestamptz not null default now()` |
+| `scrubbed_at` | `timestamptz` |
+
+### `sponsorship_item_log`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `bigint generated always as identity primary key` |
+| `item_id` | `uuid not null references public.sponsorship_items (id)` |
+| `from_state` | `text` |
+| `to_state` | `text not null` |
+| `actor` | `uuid` |
+| `cause` | `text not null` |
+| `at` | `timestamptz not null default clock_timestamp()` |
+
+**Indexes**
+
+- `sponsorship_item_log_item_idx` `(item_id, id)`
+
+### `sponsorship_items`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `request_id` | `uuid not null references public.sponsorship_requests (id)` |
+| `track_id` | `uuid not null` |
+| `option` | `text not null check (option in ('cover', 'pill', 'preroll', 'notification'))` |
+| `ad_date` | `date not null` |
+| `price_paise` | `bigint not null check (price_paise >= 0)` |
+| `state` | `text not null default 'pending' check (state in ('pending', 'accepted', 'completed', 'declined', 'cancelled', 'expired', 'ad_rejected', 'song_removed', 'stopped'))` |
+| `slot_no` | `integer check (slot_no >= 1)` |
+| `needs_review` | `boolean not null default false` |
+| `last_actor` | `uuid` |
+| `last_cause` | `text not null` |
+
+**Table constraints**
+
+- `unique (request_id, option, ad_date)`
+- `constraint sponsorship_items_slot check (state not in ('accepted', 'completed') or slot_no is not null)`
+
+**Indexes**
+
+- **unique** `sponsorship_items_slot_idx` `(track_id, option, ad_date, slot_no) where state in ('accepted', 'completed')`
+- `sponsorship_items_open_idx` `(ad_date) where state in ('pending', 'accepted')`
+
+### `sponsorship_money`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `bigint generated always as identity primary key` |
+| `from_wallet` | `uuid not null references public.sponsorship_wallets (id)` |
+| `to_wallet` | `uuid not null references public.sponsorship_wallets (id)` |
+| `amount_paise` | `bigint not null check (amount_paise > 0)` |
+| `reason` | `text not null check (reason in ('top_up', 'hold', 'release', 'credit'))` |
+| `item_id` | `uuid references public.sponsorship_items (id)` |
+| `created_at` | `timestamptz not null default clock_timestamp()` |
+
+**Table constraints**
+
+- `constraint sponsorship_money_item check ((reason = 'top_up') = (item_id is null))`
+- `constraint sponsorship_money_two_sides check (from_wallet <> to_wallet)`
+
+**Indexes**
+
+- **unique** `sponsorship_money_one_hold` `(item_id) where reason = 'hold'`
+- **unique** `sponsorship_money_one_end` `(item_id) where reason in ('release', 'credit')`
+- `sponsorship_money_from_idx` `(from_wallet, id)`
+- `sponsorship_money_to_idx` `(to_wallet, id)`
+
+### `sponsorship_notifications`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `bigint generated always as identity primary key` |
+| `user_id` | `uuid not null` |
+| `kind` | `text not null check (kind in ( 'livil_rejected', 'artist_answered', 'artist_declined', 'dates_expired', 'song_removed', 'ad_stopped', 'new_request', 'request_cancelled', 'date_about_to_pass', 'date_completed', 'song_cannot_earn'))` |
+| `request_id` | `uuid references public.sponsorship_requests (id)` |
+| `data` | `jsonb not null default '{}'::jsonb` |
+| `dedupe_key` | `text not null unique` |
+| `created_at` | `timestamptz not null default clock_timestamp()` |
+| `read_at` | `timestamptz` |
+
+**Indexes**
+
+- `sponsorship_notifications_user_idx` `(user_id, id desc)`
+
+### `sponsorship_premiums`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `user_id` | `uuid not null` |
+| `kind` | `text not null check (kind in ('sponsor', 'artist'))` |
+| `starts_at` | `timestamptz not null default now()` |
+| `ends_at` | `timestamptz not null` |
+| `created_by` | `uuid` |
+| `created_at` | `timestamptz not null default now()` |
+
+**Table constraints**
+
+- `constraint sponsorship_premiums_order check (ends_at >= starts_at)`
+
+**Indexes**
+
+- `sponsorship_premiums_user_idx` `(user_id, kind, ends_at desc)`
+
+### `sponsorship_prices`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `track_id` | `uuid not null` |
+| `option` | `text not null check (option in ('cover', 'pill', 'preroll', 'notification'))` |
+| `price_paise` | `bigint check (price_paise >= 0 and price_paise % 100 = 0)` |
+| `updated_at` | `timestamptz not null default now()` |
+
+**Table constraints**
+
+- `primary key (track_id, option)`
+
+### `sponsorship_requests`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `sponsor_id` | `uuid not null references public.sponsor_accounts (id)` |
+| `artist_id` | `uuid not null` |
+| `track_id` | `uuid not null` |
+| `client_key` | `uuid not null` |
+| `sent` | `jsonb not null` |
+| `song_title` | `text not null` |
+| `song_cover_url` | `text` |
+| `song_kind` | `text not null check (song_kind in ('audio', 'video'))` |
+| `artist_name` | `text` |
+| `company_name` | `text not null` |
+| `company_logo` | `text` |
+| `company_site` | `text` |
+| `link_url` | `text` |
+| `picture_path` | `text` |
+| `preroll_path` | `text` |
+| `preroll_ms` | `integer check (preroll_ms between 1000 and 10500)` |
+| `message` | `text check (char_length(message) between 1 and 100)` |
+| `phase` | `text not null default 'in_review' check (phase in ('in_review', 'with_artist', 'answered', 'rejected', 'cancelled', 'closed'))` |
+| `created_at` | `timestamptz not null` |
+| `approved_at` | `timestamptz` |
+| `reviewed_at` | `timestamptz` |
+| `reviewed_by` | `uuid` |
+| `reject_reason` | `text check (char_length(reject_reason) <= 500)` |
+| `answered_at` | `timestamptz` |
+
+**Table constraints**
+
+- `unique (sponsor_id, client_key)`
+
+**Indexes**
+
+- `sponsorship_requests_artist_idx` `(artist_id, created_at desc)`
+- `sponsorship_requests_sponsor_idx` `(sponsor_id, created_at desc)`
+- `sponsorship_requests_review_idx` `(created_at) where phase = 'in_review'`
+
+### `sponsorship_settings`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `singleton` | `boolean primary key default true check (singleton)` |
+| `min_people` | `integer check (min_people >= 0)` |
+| `paid_bookings_enabled` | `boolean not null default false` |
+| `max_days_ahead` | `integer not null default 90 check (max_days_ahead between 1 and 365)` |
+| `max_items_per_request` | `integer not null default 120 check (max_items_per_request between 1 and 500)` |
+| `max_price_paise` | `bigint not null default 10000000 check (max_price_paise > 0)` |
+| `max_unused_ad_files` | `integer not null default 20 check (max_unused_ad_files > 0)` |
+| `top_up_fee_bps` | `integer check (top_up_fee_bps between 0 and 10000)` |
+| `withdrawal_fee_bps` | `integer check (withdrawal_fee_bps between 0 and 10000)` |
+| `tax_bps` | `integer check (tax_bps between 0 and 10000)` |
+| `sponsor_premium_month_paise` | `bigint check (sponsor_premium_month_paise >= 0)` |
+| `sponsor_premium_year_paise` | `bigint check (sponsor_premium_year_paise >= 0)` |
+| `artist_premium_month_paise` | `bigint check (artist_premium_month_paise >= 0)` |
+| `artist_premium_year_paise` | `bigint check (artist_premium_year_paise >= 0)` |
+
+### `sponsorship_song_stops`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `track_id` | `uuid not null` |
+| `reason` | `text not null check (char_length(btrim(reason)) between 1 and 500)` |
+| `stopped_by` | `uuid` |
+| `stopped_at` | `timestamptz not null default now()` |
+| `lifted_by` | `uuid` |
+| `lifted_at` | `timestamptz` |
+
+**Indexes**
+
+- **unique** `sponsorship_song_stops_live_idx` `(track_id) where lifted_at is null`
+
+### `sponsorship_track_removals`
+
+RLS enabled · defined in `20270103010000_sponsorship_bookings.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `bigint generated always as identity primary key` |
+| `track_id` | `uuid not null` |
+| `removed_at` | `timestamptz not null` |
+| `cause` | `text not null check (cause in ('post_deleted', 'track_deleted', 'taken_down', 'stopped', 'swept'))` |
+
+**Indexes**
+
+- `sponsorship_track_removals_idx` `(track_id, removed_at)`
+
+### `sponsorship_wallets`
+
+RLS enabled · defined in `20270103000000_sponsorship_accounts.sql`
+
+| Column | Definition |
+|---|---|
+| `id` | `uuid primary key default gen_random_uuid()` |
+| `kind` | `text not null check (kind in ('sponsor', 'artist', 'held', 'outside'))` |
+| `owner_id` | `uuid` |
+
+**Table constraints**
+
+- `constraint sponsorship_wallets_owner check ((kind in ('sponsor', 'artist')) = (owner_id is not null))`
+- `constraint sponsorship_wallets_one_each unique nulls not distinct (kind, owner_id)`
 
 ### `spotify_opens`
 
@@ -1798,6 +2055,7 @@ same row-level security policies that gate ordinary reads.
 | `trg_enforce_username_reservation` | `profiles` | before insert or update | `20260730000000_liv74_delete_messages_and_deletion_ledger.sql` |
 | `trg_profiles_redirect_last_seen` | `profiles` | before insert or update of last_seen_at | `20260925010000_last_seen_is_ops_only.sql` |
 | `trg_profiles_stamp_reposts_public` | `profiles` | before update of reposts_public | `20261019000000_reposts_audience.sql` |
+| `trg_profiles_refuse_sponsor` | `profiles` | before insert | `20270103000000_sponsorship_accounts.sql` |
 | `push_messages_stamp` | `push_messages` | before insert or update | `20261025000000_scheduled_pushes.sql` |
 | `push_slots_stamp` | `push_slots` | before update | `20261025000000_scheduled_pushes.sql` |
 | `spotify_opens_server_time` | `spotify_opens` | before insert | `20261016000000_spotify_opens_server_time.sql` |

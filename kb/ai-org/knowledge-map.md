@@ -16,14 +16,14 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-92 document(s) under `kb/`.
+93 document(s) under `kb/`.
 
 ## Health
 
 | Metric | Count |
 |---|---:|
-| Documents | 92 |
-| Drift-proof (tier 1 + 4) | 57 |
+| Documents | 93 |
+| Drift-proof (tier 1 + 4) | 58 |
 | Hand-maintained (tier 3 + 5) | 28 |
 | Past freshness SLA | 22 |
 | Private-content stubs | 6 |
@@ -66,7 +66,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | `ai-org/knowledge-map.md` | chief-architect | DS, CA | 2027-01-02 | 9999d |
 | `architecture/data-model.md` | principal-data | P-DA, BE, QA, DC | 2027-01-02 | 9999d |
 | `architecture/inventory.md` | principal-client | ALL | 2027-01-01 | 9999d |
-| `architecture/rpc-reference.md` 🔒 | principal-data | P-DA, P-SE, SR, BE | 2026-12-31 | 9999d |
+| `architecture/rpc-reference.md` 🔒 | principal-data | P-DA, P-SE, SR, BE | 2027-01-02 | 9999d |
 | `security/rls-policies.md` 🔒 | principal-security | P-SE, SR, P-DA, QA | 2026-11-07 | 9999d |
 
 ## Tier 2 — Enforced
@@ -167,6 +167,7 @@ content, so the hand-maintained count is the number worth keeping small.
 | `decisions/0036-studio-publishing-path.md` | chief-architect | ALL | 2026-10-30 | 9999d |
 | `decisions/0037-studio-master-at-render-with-true-peak-limiter.md` | chief-architect | ALL | 2026-11-01 | 9999d |
 | `decisions/0038-test-environment-lt1.md` | chief-architect | ALL | 2026-12-24 | 9999d |
+| `decisions/0039-sponsorship-database.md` | chief-architect | ALL | 2027-01-02 | 9999d |
 | `decisions/TEMPLATE.md` | chief-architect | ALL | 2026-07-21 | 9999d |
 | `incidents/README.md` 🔒 | chief-architect | ALL | 2026-07-21 | 9999d |
 
@@ -180,7 +181,7 @@ content, so the hand-maintained count is the number worth keeping small.
 
 | Owner | Documents |
 |---|---:|
-| chief-architect | 47 |
+| chief-architect | 48 |
 | human | 1 |
 | principal-client | 10 |
 | principal-data | 10 |

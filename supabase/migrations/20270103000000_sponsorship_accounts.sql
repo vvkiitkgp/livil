@@ -301,9 +301,10 @@ begin
 end $$;
 
 -- No line breaks, invisible characters or ones that reorder text, so Livil reads what people will see.
+-- The two joiners (200C, 200D) are allowed: Indian languages and joined emoji need them.
 create or replace function public.sponsorship_plain_text(p_text text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
-  select coalesce(p_text !~ U&'[\0001-\001F\007F-\009F\200B-\200F\2028-\202E\2060-\2069\FEFF]', true);
+  select coalesce(p_text !~ U&'[\0001-\001F\007F-\009F\00AD\061C\200B\200E\200F\2028-\202E\2060-\2069\FEFF]', true);
 $$;
 
 -- https, a real host name (so no bare IP address), no user:password@ and no port.

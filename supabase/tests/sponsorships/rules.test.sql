@@ -33,6 +33,7 @@ select sptest.is('registering twice is the same account', sptest.try(:brand, $$s
   (select id::text from public.sponsor_accounts where user_id = :brand));
 select sptest.is('a logo from outside the folder', sptest.try(:brand, format($$select public.sponsor_update_account('Mango Lane', 'Asha', null, null, null, %L)$$, :brand || '/../../chat-media/x.png')), 'logo_not_yours');
 select sptest.is('a name with a line break', sptest.try(:brand, $$select public.sponsor_update_account(E'Livil\nOfficial', 'Asha')$$), 'bad_company_name');
+select sptest.is('Hindi and a joined emoji are fine', sptest.try(:brand, format('select public.sponsor_update_account(%L, ''Asha'')', U&'\0915\094D\200D\0937 \+01F468\200D\+01F469')), '');
 select sptest.is('a real update', sptest.try(:brand, format($$select public.sponsor_update_account('Mango Lane', 'Asha', null, 'https://mango.example/a?b=c#d', null, %L)$$, sptest.file(:brand, 'png'))), '');
 select sptest.is('a sponsor cannot make a profile', sptest.try(:brand, format($$insert into public.profiles (id, username) values (%L, 'sneaky')$$, :brand)),
   'a sponsor account cannot have a profile');
