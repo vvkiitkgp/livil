@@ -2005,9 +2005,11 @@ export default function FullScreenPlayer() {
         </Animated.View>
       ) : null}
 
-      {/* Buffering spinner — shown while the active media loads / rebuffers. */}
+      {/* Buffering spinner — shown while the active media loads / rebuffers. In the middle of
+          the free space between the header and the song name (where cover art and landscape
+          videos sit), not of the whole screen. */}
       {showSpinner ? (
-        <View style={styles.bufferOverlay} pointerEvents="none">
+        <View style={[styles.bufferOverlay, { top: artTop, bottom: artBottomEdge }]} pointerEvents="none">
           <ActivityIndicator size="large" color={COLORS.purpleLight} />
         </View>
       ) : null}
