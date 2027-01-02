@@ -313,7 +313,7 @@ const HELP: Record<AdOption, string> = {
   cover: 'Your cover turns to show the sponsor’s image on the back.',
   pill: 'A small “Sponsored by” label on the video.',
   notification: 'A message on the listener’s phone that names the sponsor.',
-  preroll: 'The sponsor’s short audio ad plays before the song.',
+  preroll: 'The sponsor’s short ad plays before the song.',
 };
 
 type Draft = Partial<Record<AdOption, string>>;

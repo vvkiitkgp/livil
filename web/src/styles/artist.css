@@ -465,6 +465,15 @@
   gap: 12px;
 }
 
+.a-videoad {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  max-height: 360px;
+  background: #000;
+  border-radius: 8px;
+}
+
 .a-play {
   display: grid;
   flex: none;

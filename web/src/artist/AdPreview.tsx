@@ -112,6 +112,22 @@ function Preroll({ request: r }: { request: SponsorshipRequest }) {
   if (failed || broken || !r.preroll_path) {
     return <p className="hint">This ad could not be loaded.</p>;
   }
+  // The ad is the same kind as the song: a video song gets a video ad.
+  if (r.song_kind === 'video') {
+    return (
+      <video
+        className="a-videoad"
+        src={url ?? undefined}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label="The sponsor’s video ad"
+        onError={() => {
+          if (url) setBroken(true);
+        }}
+      />
+    );
+  }
   return (
     <div className="a-preroll">
       <button
