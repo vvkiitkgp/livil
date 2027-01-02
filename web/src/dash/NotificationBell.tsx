@@ -79,6 +79,7 @@ export function NotificationBell({
   items,
   unread,
   allTo,
+  emptyText = 'Likes, comments, reposts and new fans show here.',
   onShow,
   onRetry,
 }: {
@@ -87,6 +88,7 @@ export function NotificationBell({
   items: readonly NotificationItem[];
   unread: number;
   allTo: string;
+  emptyText?: string;
   /** The list is on screen, so what it shows counts as read. */
   onShow: () => void;
   onRetry: () => void;
@@ -108,6 +110,7 @@ export function NotificationBell({
         <button
           type="button"
           className="d-iconbtn"
+          data-tour="bell"
           aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
           {...props}
         >
@@ -132,7 +135,7 @@ export function NotificationBell({
           <Button onClick={onRetry}>Try again</Button>
         </div>
       ) : items.length === 0 ? (
-        <p className="d-drop__empty">Likes, comments, reposts and new fans show here.</p>
+        <p className="d-drop__empty">{emptyText}</p>
       ) : (
         <NotificationList items={items} onOpen={() => setOpen(false)} />
       )}

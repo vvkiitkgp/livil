@@ -37,6 +37,7 @@ import {
   PageHead,
   StatCards,
 } from '../dash/parts';
+import { unpublishWarning } from '../artist/unpublishWarning';
 
 type PostState = PostDetail | null | 'missing' | 'failed';
 const isLoaded = (post: PostState): post is PostDetail =>
@@ -59,7 +60,7 @@ const BACK = { to: '/tracks', label: 'Songs' };
  */
 export function TrackDetail() {
   const { postId } = useParams<{ postId: string }>();
-  const { session, profile } = useShell();
+  const { session, profile, earn } = useShell();
   const navigate = useNavigate();
 
   const [post, setPost] = useState<PostState>(null);
@@ -417,7 +418,7 @@ export function TrackDetail() {
       {confirming && (
         <ConfirmDialog
           title="Unpublish this song?"
-          body="It leaves feeds and your profile straight away. Your file is kept."
+          body={`It leaves feeds and your profile straight away. Your file is kept.${unpublishWarning(earn, post.trackId)}`}
           confirmLabel="Unpublish"
           destructive
           busy={removing}

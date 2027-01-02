@@ -7,10 +7,17 @@ import type { NotificationsState } from '../data/useNotifications';
 
 /** Everything the bell shows, and older. */
 export function Notifications() {
-  const { notifications } = useShell();
+  const { notifications, earn } = useShell();
   return (
     <div className="d-page">
-      <PageHead title="Notifications" sub="Likes, comments and reposts on your songs, and new fans." />
+      <PageHead
+        title="Notifications"
+        sub={
+          earn
+            ? 'Requests from sponsors, and news about your songs.'
+            : 'Likes, comments and reposts on your songs, and new fans.'
+        }
+      />
       {notifications ? (
         <Feed {...notifications} />
       ) : (

@@ -165,7 +165,10 @@ export async function markNotificationsRead(
   if (error) throw new Error(error.message);
 }
 
+/** `updatedAt` stays on it, so sponsorship news can be sorted in between (`artist/feed.ts`). */
+export type TimedItem = NotificationItem & { updatedAt: string };
+
 /** For the list: with its age in words, and the dot on the ones new to this visit. */
-export function toItem(n: CreatorNotification, isNew: boolean): NotificationItem {
+export function toItem(n: CreatorNotification, isNew: boolean): TimedItem {
   return { ...n, when: formatAgo(n.updatedAt), unread: isNew };
 }
