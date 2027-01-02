@@ -20,21 +20,31 @@
 // can present the next screen (the cropper) at once — iOS refuses to present over a sheet that
 // is still animating away.
 //
+// A pick must never lock the picker. A sheet iOS refused to show, or a photo still coming down
+// from iCloud, used to leave the promise pending, and every later tap failed with "already open"
+// until the app restarted. Now a sheet that never appeared is rejected (kPresentCheckSeconds),
+// and a new tap replaces any pick whose sheet is no longer on screen. `picker` identifies the
+// current pick: callbacks from a replaced one are ignored.
+//
 // A plain legacy bridge module, like LivilStudioFiles.m (TurboModule interop under the New
 // Architecture). iOS only; Android keeps the image-crop-picker gallery. JS side:
 // src/native/photoPicker.ts.
 
 #import <React/RCTBridgeModule.h>
+#import <React/RCTLog.h>
 #import <React/RCTUtils.h>
 #import <PhotosUI/PhotosUI.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSString *const kPickPrefix = @"livil-pick-";
+static const NSTimeInterval kPresentCheckSeconds = 1.5;
 
 @interface LivilPhotoPicker : NSObject <RCTBridgeModule, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate>
 @property (nonatomic, copy) RCTPromiseResolveBlock pendingResolve;
 @property (nonatomic, copy) RCTPromiseRejectBlock pendingReject;
+/** The current pick's sheet; nil when no pick is pending. */
+@property (nonatomic, strong) PHPickerViewController *picker;
 @property (nonatomic, assign) BOOL wantsVideo;
 @property (nonatomic, assign) NSInteger maxSide;
 @property (nonatomic, assign) CGFloat quality;
@@ -74,6 +84,7 @@ RCT_EXPORT_MODULE();
   self.pendingReject = nil;
   self.readyResult = nil;
   self.readyError = nil;
+  self.picker = nil;
   if (error && reject) {
     reject(@"E_PICK", error, nil);
   } else if (resolve) {
@@ -81,9 +92,17 @@ RCT_EXPORT_MODULE();
   }
 }
 
-- (void)markReady:(id)result error:(NSString *)error
+- (void)markReady:(id)result error:(NSString *)error for:(PHPickerViewController *)picker
 {
   dispatch_async(dispatch_get_main_queue(), ^{
+    if (picker != self.picker) {
+      // This pick was replaced while its item was loading: nobody will use the copy.
+      NSString *uri = [result isKindOfClass:[NSDictionary class]] ? result[@"uri"] : nil;
+      if (uri) {
+        [[NSFileManager defaultManager] removeItemAtURL:[NSURL URLWithString:uri] error:nil];
+      }
+      return;
+    }
     self.readyResult = result;
     self.readyError = error;
     self.ready = YES;
@@ -91,13 +110,35 @@ RCT_EXPORT_MODULE();
   });
 }
 
+/** Is the current pick's sheet on screen, or on its way in or out? */
+- (BOOL)sheetIsShowing
+{
+  PHPickerViewController *picker = self.picker;
+  return picker.presentingViewController != nil
+    && (picker.isBeingPresented || picker.viewIfLoaded.window != nil);
+}
+
+/** Ends a pending pick whose sheet is gone, as if it had been cancelled. */
+- (void)abandonPending
+{
+  RCTLogWarn(@"[picker] replacing a pick that never finished (sheet gone: %d, item ready: %d)", self.dismissed, self.ready);
+  self.readyResult = nil;
+  self.readyError = nil;
+  self.ready = YES;
+  self.dismissed = YES;
+  [self settleIfDone];
+}
+
 RCT_EXPORT_METHOD(pick:(NSDictionary *)options
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 {
   if (self.pendingResolve) {
-    reject(@"E_BUSY", @"The photo picker is already open", nil);
-    return;
+    if ([self sheetIsShowing]) {
+      reject(@"E_BUSY", @"The photo picker is already open", nil);
+      return;
+    }
+    [self abandonPending];
   }
   NSNumber *maxSide = options[@"maxSide"];
   NSNumber *quality = options[@"quality"];
@@ -125,15 +166,30 @@ RCT_EXPORT_METHOD(pick:(NSDictionary *)options
   self.pendingReject = reject;
   self.dismissed = NO;
   self.ready = NO;
+  self.picker = picker;
   [presenter presentViewController:picker animated:YES completion:nil];
+
+  // UIKit refuses a presentation silently (another screen was mid-transition): no callback ever
+  // comes, so look.
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kPresentCheckSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if (picker != self.picker || self.ready || self.dismissed || picker.presentingViewController) {
+      return;
+    }
+    RCTLogWarn(@"[picker] iOS did not show the photo picker (presenter: %@)", NSStringFromClass([presenter class]));
+    self.dismissed = YES;
+    [self markReady:nil error:@"The photo picker did not open" for:picker];
+  });
 }
 
 /** Swiped away: nothing picked. (A Cancel tap arrives through didFinishPicking instead.) */
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController
 {
+  if (presentationController.presentedViewController != self.picker) {
+    return;
+  }
   self.dismissed = YES;
   if (!self.ready) {
-    [self markReady:nil error:nil];
+    [self markReady:nil error:nil for:self.picker];
   } else {
     [self settleIfDone];
   }
@@ -142,18 +198,21 @@ RCT_EXPORT_METHOD(pick:(NSDictionary *)options
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results
 {
   [picker dismissViewControllerAnimated:YES completion:^{
+    if (picker != self.picker) {
+      return;
+    }
     self.dismissed = YES;
     [self settleIfDone];
   }];
   PHPickerResult *result = results.firstObject;
   if (!result) {
-    [self markReady:nil error:nil]; // cancelled
+    [self markReady:nil error:nil for:picker]; // cancelled
     return;
   }
   NSItemProvider *provider = result.itemProvider;
   NSString *type = self.wantsVideo ? UTTypeMovie.identifier : UTTypeImage.identifier;
   if (![provider hasItemConformingToTypeIdentifier:type]) {
-    [self markReady:nil error:self.wantsVideo ? @"That item is not a video" : @"That item is not a photo"];
+    [self markReady:nil error:self.wantsVideo ? @"That item is not a video" : @"That item is not a photo" for:picker];
     return;
   }
   BOOL video = self.wantsVideo;
@@ -170,7 +229,7 @@ RCT_EXPORT_METHOD(pick:(NSDictionary *)options
     } else {
       picked = [LivilPhotoPicker downsample:url maxSide:maxSide quality:quality error:&error];
     }
-    [self markReady:picked error:picked ? nil : error];
+    [self markReady:picked error:picked ? nil : error for:picker];
   }];
 }
 
