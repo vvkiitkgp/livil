@@ -15,7 +15,7 @@ import { formatDay } from '../format';
 import { daysText } from '../sponsorship/days';
 import { rupees } from '../sponsorship/money';
 import { AdOptionName, WalletStats } from '../sponsorship/parts';
-import { fetchWallet } from '../sponsorship/rpc';
+import { fetchWholeWallet } from '../sponsorship/rpc';
 import type { WalletEntry } from '../sponsorship/types';
 import { SponsorMark } from './parts';
 import { comingUp, total } from './rules';
@@ -23,22 +23,9 @@ import type { EarnState } from './useEarn';
 import { runningBalance } from './walletRows';
 import { datesOf } from './words';
 
-const PAGE = 200;
-
-/** The whole history, because "Available after" is worked out from the newest entry down. */
-async function fetchAll() {
-  const first = await fetchWallet(null, PAGE);
-  const entries = [...first.entries];
-  for (let page = first; page.entries.length === PAGE; ) {
-    page = await fetchWallet(entries[entries.length - 1]!.id, PAGE);
-    entries.push(...page.entries);
-  }
-  return { balance: first.balance_paise, entries };
-}
-
 export function WalletPage({ earn }: { earn: EarnState }) {
   const { requests, today } = earn;
-  const load = useLoad('wallet', fetchAll);
+  const load = useLoad('wallet', fetchWholeWallet);
   const head = (
     <PageHead title="Wallet" sub="What sponsors paid you. Money is added after each ad date passes." />
   );
@@ -57,7 +44,7 @@ export function WalletPage({ earn }: { earn: EarnState }) {
       </>
     );
 
-  const { balance, entries } = load.data;
+  const { balance_paise: balance, entries } = load.data;
   const soon = requests.filter(r => total(comingUp(r, today)) > 0);
   const earned = entries.reduce((n, e) => n + (e.reason === 'credit' ? e.amount_paise : 0), 0);
 

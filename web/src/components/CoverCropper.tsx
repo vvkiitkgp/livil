@@ -144,7 +144,7 @@ export function CoverCropper({
 
   return (
     <ModalLayer>
-      <div className="modal" role="dialog" aria-label="Crop cover art">
+      <div className="modal" role="dialog" aria-label={title}>
         <div className="modal__panel">
           <h3 className="card__title">{title}</h3>
           <p className="hint">
@@ -155,7 +155,7 @@ export function CoverCropper({
           <div
             className="cropframe"
             data-round={round || undefined}
-            style={{ width: FRAME_PX, height: FRAME_PX }}
+            style={{ width: FRAME_PX, height: FRAME_PX, background: PAD_COLOR }}
             onPointerDown={e => {
               (e.target as HTMLElement).setPointerCapture(e.pointerId);
               dragFrom.current = { x: e.clientX, y: e.clientY, pan };

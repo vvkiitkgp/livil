@@ -19,6 +19,8 @@ import { Contact } from './screens/Contact';
 import { Notifications } from './screens/Notifications';
 import { lazyPage } from './artist/lazyPage';
 import { LoadingRows } from './dash/parts';
+import { atSponsorPages, SPONSOR_SIGN_UP_OPEN } from './sponsor/open';
+import { cameToAdvertise } from './sponsor/signIn';
 import type { Session } from '@supabase/supabase-js';
 
 import { STUDIO_BASE, studioPath } from './basePath';
@@ -28,6 +30,12 @@ const Lt1 = lazy(() => import('./screens/Lt1').then(m => ({ default: m.Lt1 })));
 
 // Sponsorships. Off for everyone until the `sponsorships` flag is on.
 const EarnPages = lazyPage(() => import('./artist/EarnPages').then(m => m.EarnPages));
+
+// The sponsor's side. Artists never download it.
+const SponsorAuth = lazyPage(() => import('./sponsor/SponsorAuth').then(m => m.default));
+const FinishSponsor = lazyPage(() => import('./sponsor/SponsorAuth').then(m => m.FinishSponsor));
+const ArtistAtSponsor = lazyPage(() => import('./sponsor/SponsorAuth').then(m => m.ArtistAtSponsor));
+const SponsorApp = lazyPage(() => import('./sponsor/SponsorApp').then(m => m.default));
 
 // The shared dashboard parts in every state. `DEV` is false in a build, which drops both the
 // route and the file.
@@ -74,6 +82,14 @@ function routerFor(session: Session) {
               </Suspense>
             ),
           },
+          {
+            path: 'sponsor/*',
+            element: (
+              <Suspense fallback={<LoadingRows />}>
+                <ArtistAtSponsor />
+              </Suspense>
+            ),
+          },
           // No route guard, deliberately. Access is the `is_ops()` RLS policy on `waitlist`
           // (migration 20260805000000): a non-ops visitor who finds this URL loads an empty
           // table. Guarding in the router would only hide a link, and would invite the
@@ -110,6 +126,7 @@ export function App() {
   const state = useAuthState();
   const [forgot, setForgot] = useState(false);
   const [signingUp, setSigningUp] = useState(false);
+  const [asArtist, setAsArtist] = useState(false);
   const [path, setPath] = useState(() => window.location.pathname);
 
   /**
@@ -162,6 +179,13 @@ export function App() {
       );
     case 'signed-out':
       if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
+      if (SPONSOR_SIGN_UP_OPEN && atSponsorPages()) {
+        return (
+          <Suspense fallback={<main className="dash-wait" aria-busy="true" />}>
+            <SponsorAuth onForgotPassword={() => setForgot(true)} />
+          </Suspense>
+        );
+      }
       return (
         <SignIn
           mode={signingUp ? 'signup' : 'signin'}
@@ -169,7 +193,20 @@ export function App() {
           onForgotPassword={() => setForgot(true)}
         />
       );
+    case 'sponsor':
+      return (
+        <Suspense fallback={<main className="dash-wait" aria-busy="true" />}>
+          <SponsorApp key={state.session.user.id} session={state.session} account={state.account} />
+        </Suspense>
+      );
     case 'needs-onboarding':
+      if (!asArtist && (cameToAdvertise(state.session.user) || atSponsorPages())) {
+        return (
+          <Suspense fallback={<main className="dash-wait" aria-busy="true" />}>
+            <FinishSponsor session={state.session} onArtist={() => setAsArtist(true)} />
+          </Suspense>
+        );
+      }
       // Signed in, but the account has never claimed a username — the state every signup
       // passes through. Previously this signed the user out and sent them to the mobile app,
       // which was correct when web signup did not exist.

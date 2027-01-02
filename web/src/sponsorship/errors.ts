@@ -11,7 +11,7 @@ const WORDS: Record<string, string | Record<Side, string>> = {
   bad_request: 'Something in this page is out of date. Reload it and try again.',
 
   not_a_sponsor: 'This login has no sponsor account.',
-  confirm_email_first: 'Confirm your email first. We sent you a link.',
+  confirm_email_first: 'Confirm your email first.',
   already_on_livil: 'This email already has a Livil account. Use a different email for your sponsor account.',
   bad_company_name: 'Enter your company name, using 2 to 80 ordinary characters.',
   contact_name_missing: 'Enter the name of the person we should contact.',

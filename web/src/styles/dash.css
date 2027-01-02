@@ -217,7 +217,7 @@ body.dash {
 }
 
 .dash .field__input:disabled {
-  background: var(--raised);
+  background-color: var(--raised);
   color: var(--text-secondary);
 }
 
@@ -569,7 +569,7 @@ body.dash {
 .d-body {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 24px 24px 120px;
 }
 
 .d-page {
@@ -1637,7 +1637,7 @@ body.dash {
   }
 
   .d-body {
-    padding: 20px 16px 40px;
+    padding: 20px 16px 120px;
   }
 }
 

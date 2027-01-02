@@ -75,6 +75,10 @@ Supabase's `/auth/v1/verify`: the "Confirm signup" template (`supabase/templates
 pasted into the dashboard) links there with `{{ .TokenHash }}`; the page verifies it and opens
 `livil://auth#access_token=…` — the fragment shape every shipped app already handles.
 
+A sponsor signs up on the website, so the same template gives them a code instead (`sponsor_sign_up` in
+the login's metadata) and `web/src/sponsor/EmailCheck.tsx` checks it on the email field. That signs them
+in, so the login starts with a random password, and `sponsor_needs_password` stays set until they choose one.
+
 The guide is kept from going stale by CI, not by memory: `src/components/guide/coverage.json`
 maps each card to the files it depicts, and `scripts/check-guide-drift.mjs` (job
 `guide-drift`) fails a change that touches one of those files unless the guide changed too or
