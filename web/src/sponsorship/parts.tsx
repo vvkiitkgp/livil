@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../dash/Icon';
 import { StatCards, StatusLabel, type Stat } from '../dash/parts';
-import { rupees } from './money';
+import { priceText, rupees } from './money';
 import { AD_OPTIONS, optionIcon, optionName } from './options';
 import { ITEM_STATUS, REQUEST_STATUS, requestStatus } from './status';
 import type { AdOption, RequestItem, SponsorshipRequest } from './types';
@@ -27,6 +27,11 @@ export function AdOptionList({ options }: { options: readonly AdOption[] }) {
       ))}
     </span>
   );
+}
+
+/** An ad price. Free is a real offer, so it stands out. */
+export function Price({ paise }: { paise: number }) {
+  return <span className={paise === 0 ? 'sp-free' : undefined}>{priceText(paise)}</span>;
 }
 
 export function RequestStatusLabel({ request }: { request: Pick<SponsorshipRequest, 'phase' | 'items'> }) {

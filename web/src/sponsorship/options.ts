@@ -2,7 +2,7 @@ import type { IconName } from '../dash/Icon';
 import type { AdOption, SongKind } from './types';
 
 /** The order every list of options uses. */
-export const AD_OPTIONS: readonly AdOption[] = ['cover', 'pill', 'preroll', 'notification'];
+export const AD_OPTIONS: readonly AdOption[] = ['cover', 'pill', 'notification', 'preroll'];
 
 const NAMES: Record<AdOption, string> = {
   cover: 'Rotating cover',

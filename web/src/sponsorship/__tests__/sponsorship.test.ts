@@ -48,8 +48,8 @@ describe('days', () => {
 
 describe('ad options', () => {
   it('offers the cover on audio only and the pill on video only', () => {
-    expect(optionsFor('audio')).toEqual(['cover', 'preroll', 'notification']);
-    expect(optionsFor('video')).toEqual(['pill', 'preroll', 'notification']);
+    expect(optionsFor('audio')).toEqual(['cover', 'notification', 'preroll']);
+    expect(optionsFor('video')).toEqual(['pill', 'notification', 'preroll']);
   });
 });
 

@@ -17,6 +17,11 @@
   gap: 4px 14px;
 }
 
+.sp-free {
+  font-weight: 600;
+  color: var(--good);
+}
+
 /* One grid for the wallet and the cards beside it. */
 .sp-wallet > .d-stats {
   display: contents;
