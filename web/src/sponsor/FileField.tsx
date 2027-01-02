@@ -1,26 +1,14 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { CoverCropper } from '../components/CoverCropper';
 import { Icon } from '../dash/Icon';
-import { acceptFor, fileProblem, isPicture, type FileUse } from './files';
-
-/** A local address for a picked file, released when it changes. */
-export function useLocalUrl(file: File | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file) {
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
-  return url;
-}
+import { acceptFor, fileProblem, isPicture, isTooShort, MAX_MB_TO_TRIM, mediaLength, needsTrim, type FileUse } from './files';
+import { TrimDialog } from './TrimDialog';
+import { useLocalUrl } from './useLocalUrl';
 
 /**
  * Picks one file and says at once if it cannot be used. Nothing is uploaded here. Pictures are
- * cropped to a square, which also drops the hidden details a phone saves with a photo.
+ * cropped to a square, which also drops the hidden details a phone saves with a photo. Sound and
+ * video longer than an ad is trimmed.
  */
 export function FileField({
   label,
@@ -29,7 +17,6 @@ export function FileField({
   file,
   onPick,
   error,
-  check,
   mark,
   round,
 }: {
@@ -37,10 +24,9 @@ export function FileField({
   hint: string;
   use: FileUse;
   file: File | null;
-  onPick: (file: File | null) => void;
+  /** `ms` is how long a sound or video is. */
+  onPick: (file: File | null, ms?: number) => void;
   error?: string | null;
-  /** A further check, such as how long a clip is. Resolves to the problem in words. */
-  check?: (file: File) => Promise<string | null>;
   /** Shown before the name when nothing new is picked. */
   mark?: ReactNode;
   /** The picture is shown as a circle, so the crop shows one too. */
@@ -52,21 +38,43 @@ export function FileField({
   /** The picture as it was picked, so the crop can be changed later. */
   const [original, setOriginal] = useState<File | null>(null);
   const [cropping, setCropping] = useState<File | null>(null);
+  /** The file that was too long, kept so another part of it can be chosen. */
+  const [long, setLong] = useState<{ file: File; seconds: number } | null>(null);
+  const [trimming, setTrimming] = useState<{ file: File; seconds: number } | null>(null);
   const url = useLocalUrl(use === 'picture' ? file : null);
   const shown = problem ?? error;
 
   async function pick(picked: File) {
     setProblem(null);
     setChecking(true);
-    let wrong = fileProblem(picked, use);
+    let wrong = fileProblem(picked, use, use === 'picture' ? undefined : MAX_MB_TO_TRIM);
+    let ms: number | null = null;
     if (!wrong && use === 'picture' && !(await isPicture(picked))) {
       wrong = 'This picture cannot be opened. Choose another one.';
+    } else if (!wrong && use !== 'picture') {
+      ms = await mediaLength(picked, use);
+      if (ms === null) wrong = 'This file cannot be opened. Choose another one.';
+      else if (isTooShort(ms)) wrong = 'This file is less than 1 second long. Choose another one.';
+      else if (!needsTrim(ms)) wrong = fileProblem(picked, use);
     }
-    if (!wrong && check) wrong = await check(picked);
     setChecking(false);
     setProblem(wrong);
     if (!wrong && use === 'picture') setCropping(picked);
-    else onPick(wrong ? null : picked);
+    else if (ms !== null && needsTrim(ms)) setTrimming({ file: picked, seconds: ms / 1000 });
+    else {
+      setLong(null);
+      onPick(wrong ? null : picked, ms ?? undefined);
+    }
+  }
+
+  async function useTrimmed(trimmed: File) {
+    if (use === 'picture') return;
+    const ms = await mediaLength(trimmed, use);
+    const wrong = ms === null || isTooShort(ms) || needsTrim(ms) ? 'That part could not be used. Choose another one.' : fileProblem(trimmed, use);
+    setProblem(wrong);
+    setLong(trimming);
+    setTrimming(null);
+    onPick(wrong ? null : trimmed, ms ?? undefined);
   }
 
   return (
@@ -82,6 +90,11 @@ export function FileField({
         {url && original && (
           <button type="button" className="btn btn--ghost btn--md" onClick={() => setCropping(original)}>
             Crop
+          </button>
+        )}
+        {file && long && (
+          <button type="button" className="btn btn--ghost btn--md" onClick={() => setTrimming(long)}>
+            Trim
           </button>
         )}
         {file && (
@@ -112,6 +125,15 @@ export function FileField({
         <span className="field__help" id={`${id}-help`} data-error role="alert">
           {shown}
         </span>
+      )}
+      {trimming && use !== 'picture' && (
+        <TrimDialog
+          file={trimming.file}
+          kind={use}
+          seconds={trimming.seconds}
+          onCancel={() => setTrimming(null)}
+          onDone={useTrimmed}
+        />
       )}
       {cropping && (
         <CoverCropper

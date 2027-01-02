@@ -20,8 +20,8 @@ import { AdMotion } from './AdMotion';
 import { sendRequest, uploadAdFile, type NewRequest, type SongDates, type SponsorSong } from './api';
 import { useSponsor } from './data';
 import { DEMO_RANGE } from './demo';
-import { FileField, useLocalUrl } from './FileField';
-import { lengthProblem, mediaLength } from './files';
+import { FileField } from './FileField';
+import { useLocalUrl } from './useLocalUrl';
 import { Missing } from './parts';
 import { bookingLines, cleanLink, daysOf, isFree, isLink, LINK_HINT, pickDay, type Range } from './rules';
 import { optionInfo, useSong } from './SongPages';
@@ -267,19 +267,16 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
                     label={`10-second ${song.media_kind} ad`}
                     hint={
                       song.media_kind === 'audio'
-                        ? 'Exactly 10 seconds, MP3 or M4A'
-                        : 'Exactly 10 seconds, MP4. It must also work with sound only, for locked phones.'
+                        ? '10 seconds, MP3 or M4A. You can trim a longer file next.'
+                        : '10 seconds, MP4. You can trim a longer one next. It must also work with sound only, for locked phones.'
                     }
                     use={song.media_kind}
                     file={preroll}
-                    onPick={setPreroll}
-                    error={errors.preroll}
-                    check={async file => {
-                      prerollMs.current = await mediaLength(file, song.media_kind);
-                      return prerollMs.current === null
-                        ? 'This file cannot be opened. Choose another one.'
-                        : lengthProblem(prerollMs.current);
+                    onPick={(file, ms) => {
+                      prerollMs.current = ms ?? null;
+                      setPreroll(file);
                     }}
+                    error={errors.preroll}
                   />
                 )}
                 {needsLink && (

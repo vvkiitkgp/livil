@@ -1020,3 +1020,69 @@ button.p-play {
   display: block;
   margin-top: 2px;
 }
+
+/* ── Trimming an ad to 10 seconds ─────────────────────────────────────────── */
+
+.s-trim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.s-trim__video {
+  width: 100%;
+  max-height: 260px;
+  background: #000;
+  border-radius: 8px;
+}
+
+/* A slider whose handle is the part that is kept, so its edges are the start and the end. */
+.s-trim__bar {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: var(--line);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.s-trim__bar:active {
+  cursor: grabbing;
+}
+
+.s-trim__bar::-webkit-slider-runnable-track {
+  height: 42px;
+}
+
+.s-trim__bar::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: max(var(--kept), 20px);
+  height: 42px;
+  appearance: none;
+  background: rgba(139, 61, 255, 0.14);
+  border: 2px solid var(--purple);
+  border-radius: 7px;
+}
+
+/* Written twice: a browser drops a whole rule that names a part it does not know. */
+.s-trim__bar::-moz-range-thumb {
+  box-sizing: border-box;
+  width: max(var(--kept), 20px);
+  height: 42px;
+  background: rgba(139, 61, 255, 0.14);
+  border: 2px solid var(--purple);
+  border-radius: 7px;
+}
+
+.s-trim__bar:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.s-trim__time {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}

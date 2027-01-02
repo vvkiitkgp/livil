@@ -1,7 +1,8 @@
 import type { RequestItem, SponsorshipRequest } from '../../sponsorship/types';
 import type { SongDates, SponsorAccount, SponsorSong } from '../api';
 import { cleanCompany, companyErrors, EMPTY_COMPANY } from '../company';
-import { fileExtension, fileProblem, lengthProblem } from '../files';
+import { fileExtension, fileProblem, isTooShort, MAX_MB_TO_TRIM, needsTrim } from '../files';
+import { clock, fitInside } from '../trim';
 import { toSponsorNews } from '../news';
 import {
   bookingLines,
@@ -228,10 +229,25 @@ describe('files', () => {
     expect(fileProblem(file('a.mp4', 'video/mp4', 26 * 1024 * 1024), 'video')).toMatch(/25 MB/);
   });
 
-  it('wants ten seconds, give or take the encoder', () => {
-    expect(lengthProblem(10_450)).toBeNull();
-    expect(lengthProblem(9_400)).toMatch(/9\.4 seconds/);
-    expect(lengthProblem(10_501)).not.toBeNull();
+  it('takes one to ten seconds, and a little over for the encoder', () => {
+    expect([999, 1_000, 6_000, 10_500].map(isTooShort)).toEqual([true, false, false, false]);
+    expect([999, 6_000, 10_500, 10_501].map(needsTrim)).toEqual([false, false, false, true]);
+  });
+
+  it('takes a larger file when it is still to be trimmed', () => {
+    const long = { name: 'ad.mp4', type: 'video/mp4', size: 60 * 1024 * 1024 };
+    expect(fileProblem(long, 'video')).toMatch(/25 MB/);
+    expect(fileProblem(long, 'video', MAX_MB_TO_TRIM)).toBeNull();
+  });
+
+  it('writes a time with tenths', () => {
+    expect([0, 9.96, 64.25, 599.99].map(clock)).toEqual(['0:00.0', '0:10.0', '1:04.3', '10:00.0']);
+  });
+
+  it('keeps the shape of a trimmed video, and never makes it larger', () => {
+    expect(fitInside(3840, 2160)).toMatchObject({ width: 1920, height: 1080 });
+    expect(fitInside(2160, 3840)).toMatchObject({ width: 1080, height: 1920 });
+    expect(fitInside(641, 360)).toMatchObject({ width: 642, height: 360 });
   });
 });
 
