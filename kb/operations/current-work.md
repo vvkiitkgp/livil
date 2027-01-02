@@ -83,7 +83,7 @@ may know" row in Home (For you, after the 4th post) and Search. Its migration, `
 adds the switched-off row. Tested on LT1. **Next:** apply to production, and switch on once its app release is live.
 The second flag is `web_notifications`: the bell and its page in the web studio, for likes, comments and reposts on the
 creator's own songs and for new fans. Its migration, `20270102000000_web_notifications_flag.sql`, only adds the
-switched-off row. It has been looked at against a fake backend only. **Next:** test on LT1, apply to production, merge,
-then switch on. It is web only, so it waits for no app release.
+switched-off row. Tested on LT1. **Next:** apply to production, merge (pull request 378), then switch on.
+It is web only, so it waits for no app release.
 
 How: [environments.md](../standards/environments.md). Tell App Review about any feature that ships switched off.
