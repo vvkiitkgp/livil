@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AuthPage } from '../components/AuthPage';
 import { Button } from '../components/Button';
 import { PasswordField } from '../components/TextField';
 import { supabase } from '../supabase';
@@ -101,27 +102,18 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
 
   if (ready === false) {
     return (
-      <main className="auth bg-stage">
-        <header className="auth__head">
-          <p className="kicker">Backstage door</p>
-          <h1 className="display auth__title">That link has expired</h1>
-          <p className="tagline">Reset links are short-lived and single-use.</p>
-        </header>
+      <AuthPage title="That link has expired" sub="Reset links are short-lived and single-use.">
         <section className="card">
           <Button size="lg" onClick={onDone}>
             Start again
           </Button>
         </section>
-      </main>
+      </AuthPage>
     );
   }
 
   return (
-    <main className="auth bg-stage">
-      <header className="auth__head">
-        <p className="kicker">Backstage door</p>
-        <h1 className="display auth__title">Set a new password</h1>
-      </header>
+    <AuthPage title="Set a new password">
 
       <form className="card" onSubmit={onSubmit}>
         <PasswordField
@@ -156,6 +148,6 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
           You&apos;ll be signed out everywhere and can sign in again with the new password.
         </p>
       </form>
-    </main>
+    </AuthPage>
   );
 }

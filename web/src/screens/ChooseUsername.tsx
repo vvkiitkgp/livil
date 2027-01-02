@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthPage } from '../components/AuthPage';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { signOut } from '../auth/session';
@@ -63,12 +64,11 @@ export function ChooseUsername({ onClaimed }: { onClaimed: () => void }) {
   const canSubmit = status === 'free' && !busy;
 
   return (
-    <main className="auth bg-stage">
-      <header className="auth__head">
-        <p className="kicker">Lamination station</p>
-        <h1 className="display auth__title">Choose your handle</h1>
-        <p className="tagline">This is permanent — it can&apos;t be changed later.</p>
-      </header>
+    <AuthPage
+      audience="for artists"
+      title="Choose your handle"
+      sub="This is permanent — it can't be changed later."
+    >
 
       <form className="card" onSubmit={onSubmit}>
         <TextField
@@ -106,7 +106,7 @@ export function ChooseUsername({ onClaimed }: { onClaimed: () => void }) {
           Sign out
         </Button>
       </form>
-    </main>
+    </AuthPage>
   );
 }
 

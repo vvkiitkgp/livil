@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthPage } from '../components/AuthPage';
 import { Button } from '../components/Button';
 import { ResendButton } from '../components/ResendButton';
 import { PasswordField, TextField } from '../components/TextField';
@@ -113,13 +114,11 @@ export function SignIn({
 
   if (confirmSent) {
     return (
-      <main className="auth bg-stage">
-        <header className="auth__head">
-          <h1 className="wordmark">Check your email</h1>
-          <p className="tagline">
-            Confirm {email.trim()} and @{cleanedUsername} is yours.
-          </p>
-        </header>
+      <AuthPage
+        audience="for artists"
+        title="Check your email"
+        sub={`Confirm ${email.trim()} and @${cleanedUsername} is yours.`}
+      >
         <section className="card">
           <p className="hint">
             The link brings you straight back here. Check spam if it doesn&apos;t arrive.
@@ -140,18 +139,18 @@ export function SignIn({
             Back to sign in
           </Button>
         </section>
-      </main>
+      </AuthPage>
     );
   }
 
   return (
-    <main className="auth">
-      <header className="auth__head">
-        <h1 className="wordmark">Music Creators Login</h1>
-        <p className="tagline">Upload your music from the machine you made it on.</p>
-      </header>
+    <AuthPage
+      audience="for artists"
+      title="Music Creators Login"
+      sub="Upload your music from the machine you made it on."
+    >
 
-      <form className="card card--signin" onSubmit={onSubmit}>
+      <form className="card" onSubmit={onSubmit}>
         {signingUp && (
           <>
             <TextField
@@ -275,7 +274,7 @@ export function SignIn({
             account as the iPhone app's Apple sign-in, and the only way in for anyone who used
             "Hide My Email" there: they have no Livil password. */}
         <AppleSignInButton onStart={() => setError(null)} onError={setError} />
-        {/* Google's four brand colours on the outline and the real "G", with a white label —
+        {/* Google's four brand colours on the outline and the real "G", with a plain label —
             the purple ramp is Livil's and stays on Sign in. */}
         <Button
           type="button"
@@ -325,6 +324,6 @@ export function SignIn({
         {/* Both stores, always, as logo badges; the visitor's own platform goes first. */}
         <StoreBadges />
       </section>
-    </main>
+    </AuthPage>
   );
 }

@@ -15,8 +15,8 @@ import {
  *   * ARTWORK: Apple's own logo file (`APPLE_LOGO_PATH`, hash-pinned), the whole 24x44
  *     canvas drawn at the button's full height. No crop, no vertical padding, no gap before
  *     the title — the file's own padding is the spacing.
- *   * COLOURS: the WHITE style — black logo and title on pure white — which Apple specifies
- *     for dark backgrounds. A deliberate exception to the no-filled-buttons rule, like
+ *   * COLOURS: the WHITE style — black logo and title on pure white — with a black
+ *     outline on light pages, which is Apple's style for those. A deliberate exception to the no-filled-buttons rule, like
  *     `destructive`: Apple sets the appearance.
  *   * TITLE: "Continue with Apple", in the font of the buttons beside it (allowed); at least
  *     8% of the width clear at the sides; never under 140x30.

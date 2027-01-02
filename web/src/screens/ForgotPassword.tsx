@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthPage } from '../components/AuthPage';
 import { Button } from '../components/Button';
 import { ResendButton } from '../components/ResendButton';
 import { TextField } from '../components/TextField';
@@ -68,14 +69,10 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
 
   if (sent) {
     return (
-      <main className="auth bg-stage">
-        <header className="auth__head">
-          <p className="kicker">Backstage door</p>
-          <h1 className="display auth__title">Check your email</h1>
-          <p className="tagline">
-            If there&apos;s an account for {email.trim()}, a reset link is on its way.
-          </p>
-        </header>
+      <AuthPage
+        title="Check your email"
+        sub={`If there's an account for ${email.trim()}, a reset link is on its way.`}
+      >
         <section className="card">
           <p className="hint">
             The link opens back here, works once, and expires in an hour.
@@ -87,17 +84,12 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
             Back to sign in
           </Button>
         </section>
-      </main>
+      </AuthPage>
     );
   }
 
   return (
-    <main className="auth bg-stage">
-      <header className="auth__head">
-        <p className="kicker">Backstage door</p>
-        <h1 className="display auth__title">Forgot your password?</h1>
-        <p className="tagline">We&apos;ll email you a link to set a new one.</p>
-      </header>
+    <AuthPage title="Forgot your password?" sub="We'll email you a link to set a new one.">
 
       <form className="card" onSubmit={onSubmit}>
         <TextField
@@ -122,6 +114,6 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
           Back to sign in
         </Button>
       </form>
-    </main>
+    </AuthPage>
   );
 }

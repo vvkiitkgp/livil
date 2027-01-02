@@ -80,17 +80,6 @@ a {
 
 /* ── Type ────────────────────────────────────────────────────────────────── */
 
-.wordmark {
-  font-size: clamp(26px, 5vw, 34px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0;
-  background: linear-gradient(90deg, var(--purple-royal), var(--purple-neon));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .tagline,
 .hint {
   margin: 0;
@@ -1112,13 +1101,6 @@ a.btn {
 .btn[disabled] {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* The sign-in card's buttons wear the app's corners (Button size lg, radius 14) rather than
-   the web's pills, so the card reads the same on both. Scoped to that card only. */
-.card--signin .btn,
-.card--signin .apple-btn {
-  border-radius: 14px;
 }
 
 /* ── Sign in with Apple ─────────────────────────────────────────────────────

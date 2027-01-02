@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
-import { hasStoredSession, useAuthState } from './auth/session';
+import { useAuthState } from './auth/session';
+import { AuthPage } from './components/AuthPage';
 import { Button } from './components/Button';
 import { AppShell } from './components/AppShell';
 import { SignIn } from './screens/SignIn';
@@ -152,14 +153,7 @@ export function App() {
     case 'loading':
       // No spinner: the session read is a synchronous localStorage hit in the common case,
       // and a flashed spinner reads worse than a beat of nothing.
-      // Light when a session is stored: the light dashboard is almost certainly next, and a
-      // dark frame before it reads as a flash.
-      return (
-        <main
-          className={hasStoredSession() ? 'dash-wait' : 'auth bg-stage'}
-          aria-busy="true"
-        />
-      );
+      return <main className="dash-wait" aria-busy="true" />;
     case 'signed-out':
       if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
       return (
@@ -182,18 +176,13 @@ export function App() {
       // The session is intact — we simply could not read the profile. Offering a retry is
       // why this is not folded into signed-out.
       return (
-        <main className="auth bg-stage">
-          <header className="auth__head">
-            <p className="kicker">Backstage door</p>
-            <h1 className="display auth__title">Can&apos;t reach Livil</h1>
-            <p className="tagline">Your sign-in is fine — we couldn&apos;t load your profile.</p>
-          </header>
+        <AuthPage title="Can't reach Livil" sub="Your sign-in is fine — we couldn't load your profile.">
           <section className="card">
             <Button type="button" size="lg" onClick={state.retry}>
               Try again
             </Button>
           </section>
-        </main>
+        </AuthPage>
       );
   }
 }
