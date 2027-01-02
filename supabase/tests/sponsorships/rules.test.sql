@@ -62,6 +62,7 @@ select sptest.is('ops functions refuse others: ' || q, sptest.try(:brand, 'selec
 select sptest.is('ops cannot give themselves premium', sptest.try(sptest.ops(),
   format($$select public.sponsorship_ops_set_premium(%L, 'artist', now() + interval '1 day')$$, sptest.ops())), 'not_for_yourself');
 select sptest.is('no premium, no verified date', sptest.try(:brand, 'select public.sponsor_artist_verified_on(gen_random_uuid())'), 'premium_needed');
+select sptest.is('no premium, no plays', sptest.try(:brand, 'select public.sponsor_song_plays(gen_random_uuid())'), 'premium_needed');
 select sptest.is('no premium, no songs', sptest.try(:brand, 'select public.sponsor_songs()'), 'premium_needed');
 select sptest.is('no premium, no sending', sptest.try(:brand, format($$select public.sponsor_send_request(gen_random_uuid(), gen_random_uuid(), '{"cover": ["2030-01-01"]}', 0)$$)), 'premium_needed');
 select sptest.is('ops gives premium', sptest.try(sptest.ops(), format($$select public.sponsorship_ops_set_premium(%L, 'sponsor', now() + interval '1 year')$$, :brand)), '');
@@ -83,9 +84,29 @@ select sptest.is('since when verified, as the day in India', sptest.try(:brand, 
 select sptest.is('an artist cannot ask', sptest.try(:'meera', format('select public.sponsor_artist_verified_on(%L)', :'meera')), 'not_a_sponsor');
 select sptest.is('signed out, no verified date', sptest.try(null, format('select public.sponsor_artist_verified_on(%L)', :'meera'), 'anon'), 'permission denied for function sponsor_artist_verified_on');
 select sptest.is('free is listed', sptest.try(:brand, $$select public.sponsor_songs() -> 0 -> 'prices' ->> 'cover'$$), '0');
+-- Plays: two by a fan, one of them on a repost; one by another fan just after midnight in India, 29
+-- days ago; the artist's own; and one a minute before the 30 days begin.
+insert into public.posts (author_id, kind, track_id, original_post_id) select :'stranger', 'repost', p.track_id, p.id from public.posts p where p.track_id = :'song';
+insert into public.post_views (post_id, user_id, played_at)
+  select p.id, (select id from public.profiles where username = x.who), x.at
+    from (values ('upload', 'meera_f1', now()), ('repost', 'meera_f1', now()),
+      ('upload', 'meera_f2', public.sponsorship_day_end(public.sponsorship_today() - 30) + interval '1 minute'),
+      ('upload', 'meera', now()),
+      ('upload', 'stranger', public.sponsorship_day_end(public.sponsorship_today() - 30) - interval '1 minute')) x (kind, who, at)
+    join public.posts p on p.track_id = :'song' and p.kind = x.kind;
+\set plays 'select public.sponsor_song_plays(%L) #>> %L'
+select sptest.is('plays without the artist''s own', sptest.try(:brand, format(:'plays', :'song', '{plays}')), '3');
+select sptest.is('a person counts once', sptest.try(:brand, format(:'plays', :'song', '{listeners}')), '2');
+select sptest.is('thirty days', sptest.try(:brand, format('select jsonb_array_length(public.sponsor_song_plays(%L) -> ''days'')', :'song')), '30');
+select sptest.is('the first day, in India', (sptest.try(:brand, format(:'plays', :'song', '{days,0}'))::jsonb = jsonb_build_object('day', public.sponsorship_today() - 29, 'plays', 1, 'listeners', 1))::text, 'true');
+select sptest.is('today', (sptest.try(:brand, format(:'plays', :'song', '{days,29}'))::jsonb = jsonb_build_object('day', public.sponsorship_today(), 'plays', 2, 'listeners', 1))::text, 'true');
+select sptest.is('an empty day is there', sptest.try(:brand, format(:'plays', :'song', '{days,10,plays}')), '0');
+select sptest.is('an artist cannot ask for plays', sptest.try(:'meera', format('select public.sponsor_song_plays(%L)', :'song')), 'not_a_sponsor');
+select sptest.is('signed out, no plays', sptest.try(null, format('select public.sponsor_song_plays(%L)', :'song'), 'anon'), 'permission denied for function sponsor_song_plays');
 select sptest.price(:'song', 'cover', null);
 select sptest.is('no price, not listed', sptest.try(:brand, 'select jsonb_array_length(public.sponsor_songs())'), '0');
 select sptest.is('no song to book, no verified date', sptest.try(:brand, format('select public.sponsor_artist_verified_on(%L)', :'meera')), 'ok');
+select sptest.is('no price, no plays', sptest.try(:brand, format('select public.sponsor_song_plays(%L)', :'song')), 'song_not_open');
 select sptest.is('no price, not bookable', sptest.try(:brand, sptest.send_sql(:brand, :'song', '{cover}', '{1}')), 'option_not_offered');
 update public.sponsorship_settings set min_people = null;
 select sptest.is('no number decided, nobody eligible', sptest.try(:'meera', format(:'set_price', :'song', 'cover', 100, false)), 'not_eligible');
