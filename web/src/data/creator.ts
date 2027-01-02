@@ -58,7 +58,8 @@ export async function fetchCreatorProfile(userId: string): Promise<CreatorProfil
     .eq('id', userId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) throw new Error(error.message);
+  if (!data) return null;
   return {
     id: data.id,
     username: data.username,
@@ -164,7 +165,8 @@ export async function fetchCreatorPosts(
     .order('created_at', { ascending: false })
     .limit(limit);
 
-  if (error || !data) return [];
+  // Thrown, not turned into an empty list: "no songs yet" during an outage is a lie.
+  if (error) throw new Error(error.message);
   return (data as unknown as PostRow[]).map(toCreatorPost);
 }
 
@@ -184,7 +186,7 @@ export async function fetchCreatorTotals(userId: string): Promise<CreatorTotals>
     .eq('author_id', userId)
     .eq('kind', 'upload');
 
-  if (error || !data) return { plays: 0, tracks: 0, likes: 0, reposts: 0 };
+  if (error) throw new Error(error.message);
 
   return data.reduce<CreatorTotals>(
     (acc, row) => ({
@@ -243,7 +245,9 @@ export async function fetchPostDetail(
     .eq('author_id', authorId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  // 22P02 is a malformed id in the address bar, which is "no such song" rather than a failure.
+  if (error && error.code !== '22P02') throw new Error(error.message);
+  if (!data) return null;
   const row = data as unknown as DetailRow;
   const base = toCreatorPost(row);
   const track = row.tracks;
@@ -291,8 +295,10 @@ export async function fetchProfileLinks(userId: string): Promise<string[]> {
     .select('links')
     .eq('id', userId)
     .maybeSingle();
-  if (error || !data) return [];
-  return (data.links as string[] | null) ?? [];
+  // Thrown because the editor SAVES what it loaded: an empty list here would wipe the
+  // artist's real links on the next Save.
+  if (error) throw new Error(error.message);
+  return (data?.links as string[] | null) ?? [];
 }
 
 /**

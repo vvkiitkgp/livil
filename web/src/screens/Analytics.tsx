@@ -1,10 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import { BarChart, type Bar } from '../components/BarChart';
+import { Button } from '../components/Button';
+import { DataTable } from '../dash/DataTable';
+import { LineChart } from '../dash/LineChart';
+import {
+  Card,
+  CheckField,
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  PageHead,
+  Segmented,
+  SongCell,
+  StatCards,
+} from '../dash/parts';
+import { useLoad } from '../dash/useLoad';
 import {
   fetchPlaysByDay,
   fetchPlaysByHour,
   fetchTopTracks,
+  TOP_TRACKS_MAX,
   fillDays,
   localTimeZone,
   windowForDays,
@@ -12,14 +27,20 @@ import {
   type HourPoint,
   type TopTrack,
 } from '../data/analytics';
-import { formatCount } from '../format';
+import { formatDay, plural } from '../format';
 
 const RANGES = [
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
-  { days: 90, label: '90 days' },
-  { days: 365, label: '1 year' },
+  { key: '7', label: '7 days' },
+  { key: '30', label: '30 days' },
+  { key: '90', label: '90 days' },
+  { key: '365', label: '1 year' },
 ] as const;
+type Range = (typeof RANGES)[number]['key'];
+
+/** The day strings are calendar dates, so noon keeps every time zone on the right one. */
+const dayLabel = (day: string) => formatDay(`${day}T12:00:00`);
+const hourLabel = (h: number) =>
+  new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /**
  * Analytics.
@@ -29,42 +50,22 @@ const RANGES = [
  * convert a bug we just closed into a feature.
  */
 export function Analytics() {
-  const [days, setDays] = useState<number>(30);
+  const [range, setRange] = useState<Range>('30');
   const [excludeSelf, setExcludeSelf] = useState(false);
-  const [byDay, setByDay] = useState<DayPoint[] | null>(null);
-  const [byHour, setByHour] = useState<HourPoint[] | null>(null);
-  const [top, setTop] = useState<TopTrack[] | null>(null);
+  const window = useMemo(() => windowForDays(Number(range)), [range]);
 
-  const window = useMemo(() => windowForDays(days), [days]);
-
-  useEffect(() => {
-    let cancelled = false;
+  const load = useLoad(`${window.from}|${window.to}|${excludeSelf}`, async () => {
     const args = { window, excludeSelf };
-    setByDay(null);
-    setByHour(null);
-    setTop(null);
+    const [byDay, byHour, top] = await Promise.all([
+      fetchPlaysByDay(args),
+      fetchPlaysByHour(args),
+      fetchTopTracks(args),
+    ]);
+    return { byDay, byHour, top };
+  });
 
-    Promise.all([fetchPlaysByDay(args), fetchPlaysByHour(args), fetchTopTracks(args)])
-      .then(([d, h, t]) => {
-        if (cancelled) return;
-        setByDay(d);
-        setByHour(h);
-        setTop(t);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setByDay([]);
-        setByHour([]);
-        setTop([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [window, excludeSelf]);
-
-  const filled = byDay ? fillDays(byDay, window) : null;
-  const totalPlays = byDay?.reduce((s, d) => s + d.plays, 0) ?? null;
+  const byDay = load.status === 'ready' ? load.data.byDay : null;
+  const total = byDay?.reduce((s, d) => s + d.plays, 0) ?? null;
   // Daily uniques do NOT sum to a window-unique — the same person listening on two days is
   // two rows. Presented as a peak-day figure rather than a total, because a summed "unique
   // listeners" would be a number that is simply wrong.
@@ -74,164 +75,178 @@ export function Analytics() {
     null,
   );
 
-  const dayBars: Bar[] =
-    filled?.map(d => ({
-      label: d.day.slice(5),
-      value: d.plays,
-      hint: `${d.day}: ${d.plays} plays, ${d.listeners} listeners`,
-    })) ?? [];
-
-  const hourBars: Bar[] = Array.from({ length: 24 }, (_, h) => {
-    const found = byHour?.find(p => p.hour === h);
-    return {
-      label: `${h}`,
-      value: found?.plays ?? 0,
-      hint: `${String(h).padStart(2, '0')}:00 — ${found?.plays ?? 0} plays`,
-    };
-  });
-
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">Front of house</p>
-          <h1 className="display page__title">Analytics</h1>
-        </div>
-        <div className="filters">
-          {RANGES.map(r => (
-            <button
-              key={r.days}
-              type="button"
-              className="chip"
-              data-active={days === r.days || undefined}
-              onClick={() => setDays(r.days)}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className="d-page">
+      <PageHead title="Analytics" sub="When people play your songs, and which ones they choose.">
+        <Segmented label="Period" options={RANGES} value={range} onChange={setRange} />
+      </PageHead>
 
-      <div className="filerow analytics__toggle">
-        <button
-          type="button"
-          className="chip"
-          data-active={excludeSelf || undefined}
-          onClick={() => setExcludeSelf(v => !v)}
-        >
-          {excludeSelf ? 'Excluding your own plays' : 'Including your own plays'}
-        </button>
-        <span className="hint">
-          {excludeSelf
-            ? 'Only other people’s listens. Lower than the count shown in the app.'
-            : 'Matches the play count shown in the app, including your own listens.'}
-        </span>
-      </div>
+      <CheckField
+        label="Leave out my own plays"
+        hint={excludeSelf ? 'Lower than the count in the app.' : 'Off: matches the count in the app.'}
+        checked={excludeSelf}
+        onChange={setExcludeSelf}
+      />
 
-      <div className="metrics">
-        <Metric label="Plays" value={totalPlays} strong />
-        <Metric label="Best day" value={bestDay?.plays ?? null} sub={bestDay?.day.slice(5)} />
-        <Metric label="Peak listeners / day" value={peakListeners} />
-        <Metric label="Tracks charting" value={top?.length ?? null} />
-      </div>
+      {load.status === 'error' ? (
+        <ErrorState what="your analytics" onRetry={load.retry} />
+      ) : (
+        <>
+          <StatCards
+            stats={[
+              { label: 'Plays', value: total },
+              {
+                label: 'Best day',
+                value: byDay ? bestDay?.plays ?? 0 : null,
+                sub: bestDay && bestDay.plays > 0 ? dayLabel(bestDay.day) : undefined,
+              },
+              { label: 'Most listeners in a day', value: peakListeners },
+              {
+                label: 'Songs played',
+                value:
+                  load.status !== 'ready'
+                    ? null
+                    : load.data.top.length >= TOP_TRACKS_MAX
+                      ? `${TOP_TRACKS_MAX}+`
+                      : load.data.top.length,
+              },
+            ]}
+          />
+          {load.status === 'loading' ? (
+            <>
+              <LoadingRows rows={4} />
+              <LoadingRows rows={4} />
+            </>
+          ) : total === 0 ? (
+            <Card>
+              <EmptyState icon="chart" title="No plays in this period">
+                Try a longer period.
+              </EmptyState>
+            </Card>
+          ) : (
+            <>
+              <PlaysPerDay days={fillDays(load.data.byDay, window)} />
+              <div className="d-two">
+                <WhenPeopleListen hours={load.data.byHour} />
+                <TopSongs top={load.data.top} />
+              </div>
+            </>
+          )}
+        </>
+      )}
 
-      <section className="panel">
-        <div className="panel__head">
-          <h2 className="panel__title">Plays per day</h2>
-          <span className="hint">{localTimeZone()}</span>
-        </div>
-        {filled === null ? (
-          <div className="skeleton skeleton--rows" />
-        ) : (
-          <BarChart bars={dayBars} height={180} />
-        )}
-      </section>
-
-      <section className="panel">
-        <div className="panel__head">
-          <h2 className="panel__title">When people listen</h2>
-          <span className="hint">hour of day · your local time</span>
-        </div>
-        {byHour === null ? (
-          <div className="skeleton skeleton--rows" />
-        ) : (
-          <>
-            <BarChart bars={hourBars} height={140} emptyLabel="No plays yet" />
-            <p className="hint">
-              Binned in your timezone, not each listener&apos;s — Livil doesn&apos;t record
-              where people listen from. Useful while your audience is mostly one region.
-            </p>
-          </>
-        )}
-      </section>
-
-      <section className="panel">
-        <div className="panel__head">
-          <h2 className="panel__title">Top tracks</h2>
-        </div>
-        {top === null && <div className="skeleton skeleton--rows" />}
-        {top !== null && top.length === 0 && (
-          <div className="empty">
-            <p className="empty__title">Nothing charted yet</p>
-            <p className="hint">Plays in this window will rank here.</p>
-          </div>
-        )}
-        {top !== null && top.length > 0 && (
-          <ul className="releases">
-            {top.map(t => (
-              <li key={t.postId}>
-                <Link className="release" to={`/tracks/${t.postId}`}>
-                  <span className="release__art">
-                    {t.coverUrl ? (
-                      <img src={t.coverUrl} alt="" />
-                    ) : (
-                      <span className="stripes release__art-empty" />
-                    )}
-                  </span>
-                  <span className="release__main">
-                    <span className="release__title">{t.title}</span>
-                    <span className="hint">{formatCount(t.listeners)} listeners</span>
-                  </span>
-                  <span className="release__plays">
-                    <span className="release__plays-n">{formatCount(t.plays)}</span>
-                    <span className="hint">plays</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <p className="hint analytics__note">
-        Follower growth isn&apos;t here yet: unfollows delete the record, so history has to be
-        snapshotted daily and that hasn&apos;t started. Location isn&apos;t here because
-        Livil doesn&apos;t collect it.
+      <p className="hint">
+        Fan growth isn&apos;t here yet, because Livil doesn&apos;t keep a daily count so far.
+        Location isn&apos;t here because Livil doesn&apos;t collect it.
       </p>
     </div>
   );
 }
 
-function Metric({
-  label,
-  value,
-  sub,
-  strong,
-}: {
-  label: string;
-  value: number | null;
-  sub?: string;
-  strong?: boolean;
-}) {
+function PlaysPerDay({ days }: { days: DayPoint[] }) {
+  const [asTable, setAsTable] = useState(false);
   return (
-    <div className="metric">
-      <span className="metric__value" data-strong={strong || undefined}>
-        {value === null ? '—' : formatCount(value)}
-      </span>
-      <span className="metric__label">
-        {label}
-        {sub ? ` · ${sub}` : ''}
-      </span>
-    </div>
+    <Card
+      title="Plays per day"
+      side={
+        <Button variant="ghost" onClick={() => setAsTable(v => !v)}>
+          {asTable ? 'Show chart' : 'Show table'}
+        </Button>
+      }
+    >
+      {asTable ? (
+        <DataTable
+          label="Plays per day"
+          rows={days}
+          rowKey={d => d.day}
+          initialSort={{ key: 'day', ascending: false }}
+          pageSize={14}
+          columns={[
+            {
+              key: 'day',
+              title: 'Date',
+              date: true,
+              sortValue: d => Date.parse(d.day),
+              cell: d => dayLabel(d.day),
+            },
+            {
+              key: 'plays',
+              title: 'Plays',
+              numeric: true,
+              sortValue: d => d.plays,
+              cell: d => d.plays.toLocaleString(),
+            },
+            {
+              key: 'listeners',
+              title: 'Listeners',
+              numeric: true,
+              sortValue: d => d.listeners,
+              cell: d => d.listeners.toLocaleString(),
+            },
+          ]}
+        />
+      ) : (
+        <LineChart
+          label={`Plays per day, ${plural(days.reduce((s, d) => s + d.plays, 0), 'play')} in all`}
+          points={days.map(d => ({
+            label: dayLabel(d.day),
+            value: d.plays,
+            hint: `${dayLabel(d.day)}: ${plural(d.plays, 'play')}, ${plural(d.listeners, 'listener')}`,
+          }))}
+        />
+      )}
+    </Card>
+  );
+}
+
+function WhenPeopleListen({ hours }: { hours: HourPoint[] }) {
+  const bars: Bar[] = Array.from({ length: 24 }, (_, h) => {
+    const plays = hours.find(p => p.hour === h)?.plays ?? 0;
+    return { label: hourLabel(h), value: plays, hint: `${hourLabel(h)}: ${plural(plays, 'play')}` };
+  });
+  const busiest = bars.reduce((a, b) => (b.value > a.value ? b : a));
+  return (
+    <Card title="When people listen" side={<span className="hint">{localTimeZone()}</span>}>
+      <BarChart bars={bars} height={180} emptyLabel="No plays yet" />
+      <p className="hint">
+        {busiest.value > 0 && `Busiest at ${busiest.label}. `}
+        Shown in your time zone, not each listener&apos;s: Livil doesn&apos;t record where people
+        listen from.
+      </p>
+    </Card>
+  );
+}
+
+function TopSongs({ top }: { top: TopTrack[] }) {
+  return (
+    <Card title="Top songs">
+      {top.length === 0 ? (
+        <EmptyState icon="music" title="Nothing here yet">
+          Plays in this period rank your songs here.
+        </EmptyState>
+      ) : (
+        <DataTable
+          label="Top songs"
+          rows={top}
+          rowKey={t => t.postId}
+          rowHref={t => `/tracks/${t.postId}`}
+          columns={[
+            {
+              key: 'song',
+              title: 'Song',
+              cell: t => (
+                <SongCell
+                  title={t.title}
+                  coverUrl={t.coverUrl}
+                  to={`/tracks/${t.postId}`}
+                  sub={plural(t.listeners, 'listener')}
+                />
+              ),
+            },
+            { key: 'plays', title: 'Plays', numeric: true, cell: t => t.plays.toLocaleString() },
+          ]}
+        />
+      )}
+    </Card>
   );
 }

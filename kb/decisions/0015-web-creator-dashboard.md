@@ -254,6 +254,15 @@ Read that paragraph as what was true between 2026-09-02 and 2026-09-24, not as c
 
 ---
 
+## Outcome — 2027-01-02 — the signed-in studio goes light
+
+Appended, not edited. The signed-in pages now use a plain light dashboard look with shared parts
+(`web/src/dash/`), in place of the Backstage Pass look and the laminate pass on Overview. Overview
+is labelled "Home" and Catalogue "Songs"; addresses and features are unchanged. The signed-out
+screens keep the dark look. Rules: [design-system.md](../standards/design-system.md).
+
+---
+
 > **ADRs are append-only.** Do not edit an accepted ADR to reflect a new decision — write a new
 > one and mark this one `Superseded by ADR-NNNN`. The record of what we believed and when is
 > the point.

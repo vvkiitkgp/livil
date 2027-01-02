@@ -35,14 +35,14 @@
     <!--
       Anton (display) and Courier Prime (everything else) are the two families the
       Backstage Pass design established, and they are already bundled in the mobile app
-      (src/theme/fonts.ts). Loading the same two here is what keeps the web dashboard
-      recognisably Livil rather than a generic dark admin panel.
-      Both are SIL Open Font License 1.1.
+      (src/theme/fonts.ts). The signed-out screens use them. Inter is the signed-in
+      dashboard's only family (src/styles/dash.css). A browser downloads just the families the
+      page on screen uses. All three are SIL Open Font License 1.1.
     -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Courier+Prime:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>

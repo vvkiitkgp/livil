@@ -7,6 +7,8 @@ import {
   type LyricsFormat,
 } from '@shared/services/lyrics';
 import { Button } from './Button';
+import { Card } from '../dash/parts';
+import { plural } from '../format';
 
 /**
  * Attach, review and remove a track's lyrics.
@@ -63,22 +65,23 @@ export function LyricsPanel({
   }
 
   return (
-    <div className="panel">
-      <div className="panel__head">
-        <h2 className="panel__title">Lyrics</h2>
-        {parsed && (
+    <Card
+      title="Lyrics"
+      side={
+        parsed && (
           <span className="hint">
             {parsed.format === 'lrc'
-              ? `synced · ${parsed.lines.filter(l => l.atMs !== null).length} cues`
-              : `${parsed.lines.length} lines`}
+              ? `Follows the music, ${plural(parsed.lines.filter(l => l.atMs !== null).length, 'line')}`
+              : plural(parsed.lines.length, 'line')}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
 
       {!parsed && (
         <p className="hint">
-          Attach a <code>.lrc</code> for lyrics that follow the music, or a{' '}
-          <code>.txt</code> for plain words. Listeners see them on the track.
+          Add a .lrc file for lyrics that follow the music, or a .txt file for plain words.
+          Listeners see them on the song.
         </p>
       )}
 
@@ -109,14 +112,13 @@ export function LyricsPanel({
       <div className="filerow">
         <Button
           variant="secondary"
-          size="sm"
           busy={busy}
           onClick={() => inputRef.current?.click()}
         >
-          {parsed ? 'Replace lyrics' : 'Attach lyrics'}
+          {parsed ? 'Replace lyrics' : 'Add lyrics'}
         </Button>
         {parsed && (
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onRemove}>
+          <Button variant="ghost" disabled={busy} onClick={onRemove}>
             Remove
           </Button>
         )}
@@ -132,7 +134,7 @@ export function LyricsPanel({
           }}
         />
       </div>
-    </div>
+    </Card>
   );
 }
 

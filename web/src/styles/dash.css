@@ -1,0 +1,1728 @@
+/*
+ * The light dashboard.
+ *
+ * `body.dash` is set by `useDashTheme()` while the signed-in shell is mounted. Everything here
+ * is scoped to it, so the signed-out screens and /lt1, which share components and class names
+ * with the dashboard, keep the dark look in `styles.css`.
+ *
+ * Two halves:
+ *   1. The shared variables redefined for a light page. This alone moves every older class
+ *      (`.btn`, `.field`, `.table`, `.modal`, the ops pages) to the new look.
+ *   2. The `d-` parts from `src/dash/`, which dashboard pages are built from.
+ *
+ * The colours are written here rather than in `src/theme/colors.ts` because they are not the
+ * app's: the mobile app is dark only.
+ */
+
+/* ── 1. Variables ───────────────────────────────────────────────────────── */
+
+html:has(body.dash) {
+  color-scheme: light;
+  background: #f7f7fa;
+}
+
+/* App.tsx's loading screen, when the dashboard comes next. */
+.dash-wait {
+  min-height: 100vh;
+  background: #f7f7fa;
+}
+
+body.dash {
+  /* New names, used by the `d-` parts. */
+  --line: #e3e3eb;
+  --line-strong: #8c8ca0; /* control outlines: 3:1 on white */
+  --raised: #f1f1f6;
+  --good: #15743a;
+  --good-bg: #e3f6ea;
+
+  /* The shared names, for a light page. `--white` is the TEXT colour in the older styles. */
+  --bg: #f7f7fa;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --input-bg: #ffffff;
+  --white: #17171f;
+  --text: #17171f;
+  --text-secondary: #5a5d70;
+  --text-muted: #6b6e82;
+  --border: var(--line);
+  --purple-neon: #6d28d9;
+  --purple-light: #6d28d9;
+  --purple-deep: #c9b2f5;
+  --purple-dim: #f3ecff;
+  --error: #c22525;
+  --error-bg: #fde8e8;
+  --error-border: #f0c4c4;
+  --warning: #8a5300;
+  --warning-bg: #fff3d6;
+  --warning-border: #e8cd95;
+  --success: #15743a;
+  --info: #0b6478;
+  --info-bg: #e0f4f8;
+  --info-border: #a9d7e0;
+
+  --font-display: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-2xs: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-display-sm: 17px;
+  --text-display: 24px;
+  --text-display-lg: 26px;
+  --tracking-kicker: 0;
+  --tracking-label: 0;
+  --tracking-cta: 0;
+  --caps: none;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --topbar-h: 60px;
+
+  background: var(--bg);
+  /* Belt for a stray wide child; every page is also built not to overflow. */
+  overflow-x: clip;
+}
+
+.dash h1,
+.dash h2,
+.dash h3,
+.dash h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dash h1 {
+  font-size: 24px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dash h2 {
+  font-size: 17px;
+}
+
+.dash h3 {
+  font-size: 15px;
+}
+
+.dash p {
+  margin: 0;
+}
+
+.dash .display {
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.dash a:not(.btn) {
+  text-decoration: none;
+}
+
+.dash a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+.dash .hint {
+  font-size: 14px;
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--purple-neon);
+  outline-offset: 2px;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+/* Still outlined, never filled: same rule as the app, in the light palette. */
+
+.dash .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.dash .btn--sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.dash .btn:hover:not([disabled]) {
+  filter: none;
+  background: var(--raised);
+  text-decoration: none;
+}
+
+.dash .btn--primary {
+  color: var(--purple-neon);
+  background: transparent;
+  border: 1.5px solid var(--purple);
+}
+
+.dash .btn--primary:hover:not([disabled]) {
+  background: var(--purple-dim);
+}
+
+.dash .btn--secondary {
+  border-color: var(--line-strong);
+}
+
+.dash .btn--ghost {
+  color: var(--purple-neon);
+  padding: 0 8px;
+}
+
+.dash .btn--destructive {
+  background: #c62f2f;
+}
+
+.dash .btn--destructive:hover:not([disabled]) {
+  background: #ae2525;
+}
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+
+.dash .field__label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--white);
+}
+
+.dash .field__input {
+  min-height: 44px;
+  padding: 0 12px;
+  /* 16px: iOS Safari zooms the whole page into a smaller field on focus. */
+  font-size: 16px;
+  border-color: var(--line-strong);
+  border-radius: 8px;
+}
+
+.dash .field__input--area {
+  padding: 10px 12px;
+}
+
+.dash .field__input:focus {
+  border-color: var(--purple);
+  box-shadow: none;
+  outline: 1px solid var(--purple);
+  outline-offset: 0;
+}
+
+.dash .field__input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.dash .field__input:disabled {
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+
+.dash .form {
+  gap: 18px;
+}
+
+.field__help {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.field__help[data-error] {
+  color: var(--error);
+}
+
+/* ── Older pieces that hard-code a dark value ───────────────────────────── */
+
+.dash .modal {
+  background: rgba(20, 18, 35, 0.55);
+}
+
+.dash .modal__panel {
+  border-radius: 12px;
+  border-color: var(--line-strong);
+}
+
+.dash .modal__panel.confirm {
+  max-width: 460px;
+  padding: 24px;
+}
+
+.dash .store-badge {
+  border-color: #000;
+  border-radius: 8px;
+  background: #000;
+  color: #fff;
+}
+
+.dash .store-badge:hover {
+  background: #23232e;
+  text-decoration: none;
+}
+
+.dash .store-badge__text i {
+  color: #d6d6de;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A switched-off radio or checkbox needs an edge you can see on white. */
+.dash .rights__choice {
+  border-color: var(--line-strong);
+}
+
+.dash .rights__choice[data-selected='true'] {
+  border-color: var(--purple);
+}
+
+.dash .rights__choicelabel {
+  font-size: 15px;
+}
+
+.dash .rights__choicehint,
+.dash .rights__help,
+.dash .rights__body,
+.dash .rights__legend {
+  font-size: 14px;
+}
+
+/* Its own shadow is tuned for a near-black page and smothers a white one. */
+.dash .phone {
+  box-shadow: 0 8px 24px rgba(20, 18, 35, 0.18);
+}
+
+.dash .player--video {
+  background: #000;
+}
+
+.dash .filters .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The shell already pads the page; the ops pages still wrap themselves in `.page`. */
+.dash .page {
+  max-width: none;
+  padding: 0;
+}
+
+.dash .page__title {
+  margin-top: 0;
+}
+
+.dash .table th,
+.dash .table td,
+.dash .release,
+.dash .msg + .msg {
+  border-style: solid;
+  border-width: 0;
+  border-bottom-width: 1px;
+}
+
+.dash .msg + .msg {
+  border-width: 1px 0 0;
+}
+
+.dash .table thead th {
+  font-weight: 500;
+}
+
+/* ── Upload, tags and credits ───────────────────────────────────────────── */
+
+.dash .dropzone {
+  gap: 8px;
+  padding: 36px 16px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.dash .dropzone[data-dragging] {
+  border-color: var(--purple);
+  background: var(--purple-dim);
+}
+
+.dash .dropzone > .d-icon {
+  color: var(--text-secondary);
+}
+
+.dash .dropzone__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dash .steps__btn {
+  min-height: 56px;
+  color: var(--text-secondary);
+}
+
+/* Upcoming steps are readable, just not pressable. */
+.dash .steps__btn:disabled {
+  opacity: 1;
+}
+
+.dash .steps__btn[data-state='current'] {
+  color: var(--white);
+}
+
+.dash .steps__num {
+  border-color: var(--line-strong);
+}
+
+.dash .steps__btn[data-state='current'] .steps__num {
+  border-color: var(--purple);
+  box-shadow: none;
+}
+
+.dash .thumb {
+  width: 56px;
+  height: 56px;
+}
+
+/* On most steps the cover only identifies the song. It is a picture there, not a disabled
+   control, so it must not look faded. */
+.dash .thumb:disabled {
+  opacity: 1;
+}
+
+.dash .queue__name {
+  font-weight: 600;
+}
+
+.dash .queue__side {
+  margin: -6px -8px 0 0;
+}
+
+.dash .seek__input::-webkit-slider-runnable-track {
+  background: var(--line);
+}
+
+.dash .seek__input::-moz-range-track {
+  background: var(--line);
+}
+
+.dash .tags__row {
+  min-height: 44px;
+  border-color: var(--line-strong);
+}
+
+.dash .tags__row:focus-within {
+  border-color: var(--purple);
+  box-shadow: none;
+  outline: 1px solid var(--purple);
+}
+
+.dash .tags__input {
+  /* 16px for the same iOS zoom reason as `.field__input`. */
+  font-size: 16px;
+}
+
+.dash .tags__input:focus-visible {
+  outline: none;
+}
+
+.dash .tags__input::placeholder,
+.dash .field__input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.dash :is(.tag, .credit, .chip) {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.dash :is(.tag--suggestion, .credit--add, .chip) {
+  border-color: var(--line-strong);
+}
+
+.dash .credit__remove {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.dash .meter__pill {
+  background: #17171f;
+}
+
+/* ── 2. Shell ───────────────────────────────────────────────────────────── */
+
+.d-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.d-shell {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.d-side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.d-side__gap {
+  flex: 1;
+}
+
+.d-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--white);
+}
+
+.dash .d-brand:hover,
+.dash .d-nav:hover {
+  text-decoration: none;
+}
+
+.d-brand small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.d-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #0a0a0f;
+}
+
+.d-nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.d-nav:hover {
+  background: var(--raised);
+  color: var(--white);
+}
+
+.d-nav.active {
+  background: var(--purple-dim);
+  color: var(--white);
+}
+
+.d-nav.active .d-icon {
+  color: var(--purple-neon);
+}
+
+.d-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--topbar-h);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.d-body {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.d-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.d-iconbtn {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.d-iconbtn:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--white);
+}
+
+.d-iconbtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.d-burger {
+  display: none;
+}
+
+.d-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 260px;
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.d-who:hover {
+  background: var(--raised);
+}
+
+.d-who__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.d-pop {
+  position: relative;
+}
+
+.d-drop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  width: 230px;
+  max-height: 70vh;
+  padding: 6px 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(20, 18, 35, 0.22);
+}
+
+.d-drop--wide {
+  width: 380px;
+  padding: 0;
+}
+
+.d-drop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.d-drop__empty {
+  padding: 24px 20px;
+  color: var(--text-secondary);
+}
+
+.d-drop__who {
+  padding: 10px 20px;
+  overflow-wrap: anywhere;
+}
+
+.d-drop__who b {
+  display: block;
+  font-weight: 600;
+}
+
+.d-drop__who span {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.d-drop__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 46px;
+  padding: 0 20px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dash .d-drop__item:hover {
+  background: var(--raised);
+  color: var(--white);
+  text-decoration: none;
+}
+
+/* ── Page parts ─────────────────────────────────────────────────────────── */
+
+.d-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.d-head__text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.d-head__text p {
+  max-width: 68ch;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.d-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.d-card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.d-card[data-flush] {
+  padding: 0;
+  overflow: hidden;
+}
+
+.d-card[data-tone='danger'] {
+  border-color: var(--error-border);
+}
+
+.d-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* A button beside a title must not make the header taller than one without. */
+.d-card__head .btn {
+  margin-block: -10px;
+}
+
+.d-card > .hint + *,
+.d-card > * + .hint,
+.d-card > * + .filerow,
+.d-card > * + .d-wide {
+  margin-top: 14px;
+}
+
+.d-card > .d-card__head + * {
+  margin-top: 0;
+}
+
+.d-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+}
+
+.d-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Main column plus a narrow one. */
+.d-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+
+/* Fits the phone preview at its true 390px. */
+.d-split--preview {
+  grid-template-columns: minmax(0, 1fr) 432px;
+}
+
+.d-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.d-narrow {
+  max-width: 680px;
+  width: 100%;
+}
+
+.dash .d-wide {
+  width: 100%;
+}
+
+.d-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.d-stat {
+  min-width: 0;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.d-stat dt {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.d-stat dd {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.d-stat .d-stat__sub {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.d-stat__sk {
+  display: block;
+  width: 70px;
+  height: 26px;
+  margin: 8px 0 0;
+}
+
+.d-label {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--white);
+  background: var(--raised);
+  border-radius: 6px;
+}
+
+.d-label[data-tone='good'] {
+  color: var(--good);
+  background: var(--good-bg);
+}
+
+.d-label[data-tone='wait'] {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.d-label[data-tone='bad'] {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.d-label[data-tone='info'] {
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.d-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  background: var(--raised);
+  border-radius: 8px;
+}
+
+.d-note > .d-icon {
+  margin-top: 1px;
+  color: var(--text-secondary);
+}
+
+.d-note[data-tone='good'] > .d-icon {
+  color: var(--good);
+}
+
+.d-note[data-tone='warn'] > .d-icon {
+  color: var(--warning);
+}
+
+.d-note[data-tone='bad'] {
+  background: var(--error-bg);
+}
+
+.d-note[data-tone='bad'] > .d-icon {
+  color: var(--error);
+}
+
+.d-note__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.d-note b {
+  font-weight: 600;
+}
+
+.d-note > .d-iconbtn {
+  margin: -10px -8px -10px 0;
+}
+
+.d-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.d-state > .d-icon {
+  color: var(--text-secondary);
+}
+
+.d-state p {
+  max-width: 46ch;
+  color: var(--text-secondary);
+}
+
+.d-state .btn {
+  margin-top: 8px;
+}
+
+.d-sk {
+  display: block;
+  height: 14px;
+  background: #e4e4ec;
+  border-radius: 6px;
+  animation: d-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes d-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.d-loading {
+  display: grid;
+  gap: 14px;
+}
+
+.d-loading__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.d-loading__art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.d-loading__lines {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+
+.d-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.d-tabs button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.d-tabs button[aria-pressed='true'] {
+  color: var(--white);
+  border-color: var(--purple);
+}
+
+/* Inside a scroll box an outer ring is cut off. */
+.d-tabs button:focus-visible,
+.d-seg button:focus-visible {
+  outline-offset: -3px;
+}
+
+.d-count {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 12px;
+  color: var(--white);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+}
+
+.d-seg {
+  display: inline-flex;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.d-seg button {
+  min-height: 42px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.d-seg button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.d-seg button[aria-pressed='true'] {
+  color: var(--white);
+  background: var(--purple-dim);
+}
+
+.d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.d-search {
+  position: relative;
+  flex: 0 1 300px;
+}
+
+.d-search .d-icon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.dash .d-search .field__input {
+  padding-left: 40px;
+}
+
+.d-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.d-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--purple);
+}
+
+.d-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.d-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.d-facts dt {
+  color: var(--text-secondary);
+}
+
+.d-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.d-who-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.d-who-card > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Table ──────────────────────────────────────────────────────────────── */
+
+/* Runs to the card's edges. */
+.d-tablewrap {
+  margin: 0 -20px -20px;
+  overflow-x: auto;
+}
+
+.d-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.d-table th {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  border-block: 1px solid var(--line);
+}
+
+.d-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.d-table th button:hover,
+.d-table th[aria-sort] button {
+  color: var(--white);
+}
+
+.d-table td {
+  padding: 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+
+.d-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.d-table :is(th, td):first-child {
+  padding-left: 20px;
+}
+
+.d-table :is(th, td):last-child {
+  padding-right: 20px;
+}
+
+.d-table [data-numeric] {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.d-table td[data-date] {
+  white-space: nowrap;
+}
+
+.d-table th[data-numeric] button {
+  flex-direction: row-reverse;
+}
+
+.d-table tr[data-link] {
+  cursor: pointer;
+}
+
+.d-table tr[data-link]:hover {
+  background: var(--raised);
+}
+
+.d-two-lines small {
+  display: block;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.d-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+
+.d-song img,
+.d-song__empty {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.d-song__empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: var(--raised);
+}
+
+.d-song > div {
+  min-width: 0;
+}
+
+/* Many number columns must not squeeze a title to one letter a line: past this the table
+   scrolls sideways instead. */
+.d-table .d-song {
+  min-width: 190px;
+}
+
+.d-song a,
+.d-song b {
+  font-weight: 600;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+
+.d-song > div > span {
+  display: block;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.d-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The table above reaches past the card's padding, so this brings its own. */
+  margin: 20px -20px 0;
+  padding: 14px 20px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--line);
+}
+
+.dash .d-sortphone {
+  display: none;
+}
+
+/* ── Charts ─────────────────────────────────────────────────────────────── */
+
+.dash .chart__bar {
+  background: var(--purple);
+  border-radius: 3px 3px 0 0;
+}
+
+.dash .chart__slot:hover .chart__bar {
+  filter: none;
+  background: var(--purple-neon);
+}
+
+.dash .chart__bar[data-zero] {
+  background: var(--line);
+}
+
+.d-line {
+  position: relative;
+  /* Keeps vertical scrolling on a phone while a sideways drag reads the line. */
+  touch-action: pan-y;
+}
+
+.d-line svg {
+  display: block;
+  overflow: visible;
+}
+
+.d-line text {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+
+.d-line__grid {
+  stroke: var(--line);
+}
+
+.d-line__area {
+  fill: var(--purple);
+  opacity: 0.1;
+}
+
+.d-line__stroke {
+  fill: none;
+  stroke: var(--purple);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.d-line__cursor {
+  stroke: var(--line-strong);
+}
+
+.d-line__dot {
+  fill: var(--purple);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.d-tip {
+  position: absolute;
+  padding: 4px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #fff;
+  background: #17171f;
+  border-radius: 6px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+
+/* ── Calendar ───────────────────────────────────────────────────────────── */
+
+.d-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.d-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.d-cal__weekday {
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.d-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 2px;
+  font: inherit;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--white);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.d-day small {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.d-day:hover:not(:disabled) {
+  border-color: var(--purple-neon);
+}
+
+.d-day:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  border-color: transparent;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    rgba(20, 20, 40, 0.07) 5px 7px
+  );
+}
+
+.d-day[aria-pressed='true'] {
+  background: var(--purple-dim);
+  border-color: var(--purple);
+}
+
+.d-day[aria-current='date'] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.d-cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── Notifications ──────────────────────────────────────────────────────── */
+
+.d-dot {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--on-accent);
+  background: var(--purple-neon);
+  border-radius: 99px;
+}
+
+.d-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.d-notes a {
+  display: flex;
+  gap: 14px;
+  padding: 14px 20px;
+  color: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+.d-notes li:last-child a {
+  border-bottom: 0;
+}
+
+.dash .d-notes a:hover {
+  background: var(--raised);
+  text-decoration: none;
+}
+
+.d-notes__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--raised);
+  border-radius: 50%;
+}
+
+.d-notes__icon[data-tone='good'] {
+  color: var(--good);
+}
+
+.d-notes__icon[data-tone='bad'] {
+  color: var(--error);
+}
+
+.d-notes__icon[data-tone='info'] {
+  color: var(--info);
+}
+
+.d-notes__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.d-notes__text b {
+  display: block;
+  font-weight: 500;
+}
+
+.d-notes a[data-unread] b {
+  font-weight: 600;
+}
+
+.d-notes__text span {
+  display: block;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.d-notes__text .d-notes__when {
+  font-size: 13px;
+}
+
+.d-notes__new {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  background: var(--purple);
+  border-radius: 50%;
+}
+
+/* Only the drawer has a backdrop. Left in the grid, it would push the page into the menu's
+   column when a tablet turns to landscape with the menu open. */
+.d-side__scrim {
+  display: none;
+}
+
+/* ── Smaller screens ────────────────────────────────────────────────────── */
+
+@media (max-width: 1180px) {
+  .d-split--preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1080px) {
+  .d-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .d-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The menu becomes a drawer. `display: none` also takes its links out of the tab order. */
+  .d-side {
+    display: none;
+  }
+
+  .d-side[data-open] {
+    position: fixed;
+    z-index: 35;
+    top: 0;
+    left: 0;
+    display: flex;
+    width: 260px;
+  }
+
+  .d-side__scrim {
+    display: block;
+    position: fixed;
+    z-index: 34;
+    inset: 0;
+    background: rgba(20, 18, 35, 0.55);
+  }
+
+  .d-burger {
+    display: grid;
+  }
+
+  .d-top {
+    padding: 0 12px;
+  }
+
+  .d-body {
+    padding: 20px 16px 40px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dash .queue__row {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .d-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .d-who__name {
+    display: none;
+  }
+
+  .d-drop--wide {
+    position: fixed;
+    top: calc(var(--topbar-h) - 4px);
+    right: 16px;
+    left: 16px;
+    width: auto;
+  }
+
+  .d-card {
+    padding: 16px;
+  }
+
+  .d-head__actions,
+  .d-head__actions > * {
+    width: 100%;
+  }
+
+  .d-search {
+    flex-basis: 100%;
+  }
+
+  .d-toolbar .d-tabs {
+    flex: 1;
+  }
+
+  .d-seg button {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .d-note {
+    flex-wrap: wrap;
+  }
+
+  .d-note__text {
+    flex-basis: calc(100% - 90px);
+  }
+
+  .d-note > .btn {
+    margin-left: 30px;
+  }
+
+  .d-stats {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+
+  .d-stat {
+    padding: 14px;
+  }
+
+  .d-stat dd {
+    font-size: 22px;
+  }
+
+  .d-day {
+    min-height: 46px;
+  }
+
+  /* Each row becomes a stack of "label: value" lines. */
+  .dash .d-sortphone {
+    display: flex;
+    margin-bottom: 8px;
+  }
+
+  .d-tablewrap {
+    margin: 0 -16px -16px;
+  }
+
+  .d-pager {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+
+  .d-table,
+  .d-table tbody {
+    display: block;
+  }
+
+  /* Replaced by the "Sort by" menu and the labels on each line. */
+  .d-table thead {
+    display: none;
+  }
+
+  .d-table tr {
+    display: block;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .d-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .d-table td,
+  .d-table td:first-child,
+  .d-table td:last-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    text-align: right;
+    border: 0;
+  }
+
+  .d-table td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .d-table .d-song {
+    min-width: 0;
+  }
+
+  .d-table td:has(.d-song)::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-sk {
+    animation: none;
+  }
+}

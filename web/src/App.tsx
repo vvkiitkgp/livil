@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
-import { useAuthState } from './auth/session';
+import { hasStoredSession, useAuthState } from './auth/session';
 import { Button } from './components/Button';
 import { AppShell } from './components/AppShell';
 import { SignIn } from './screens/SignIn';
@@ -22,6 +22,12 @@ import { STUDIO_BASE, studioPath } from './basePath';
 
 // Its own file, so artists never download it.
 const Lt1 = lazy(() => import('./screens/Lt1').then(m => ({ default: m.Lt1 })));
+
+// The shared dashboard parts in every state. `DEV` is false in a build, which drops both the
+// route and the file.
+const PartsPage = import.meta.env.DEV
+  ? lazy(() => import('./dash/PartsPage').then(m => ({ default: m.PartsPage })))
+  : null;
 
 /**
  * Routing.
@@ -62,6 +68,18 @@ function routerFor(session: Session) {
           // track on this page is already readable by any signed-in account, and the grant
           // button calls an is_ops()-gated function that raises for anyone else.
           { path: 'ops/user/:userId', element: <OpsUser /> },
+          ...(PartsPage
+            ? [
+                {
+                  path: '_parts',
+                  element: (
+                    <Suspense>
+                      <PartsPage />
+                    </Suspense>
+                  ),
+                },
+              ]
+            : []),
           { path: '*', element: <Navigate to="/" replace /> },
         ],
       },
@@ -119,7 +137,14 @@ export function App() {
     case 'loading':
       // No spinner: the session read is a synchronous localStorage hit in the common case,
       // and a flashed spinner reads worse than a beat of nothing.
-      return <main className="auth bg-stage" aria-busy="true" />;
+      // Light when a session is stored: the light dashboard is almost certainly next, and a
+      // dark frame before it reads as a flash.
+      return (
+        <main
+          className={hasStoredSession() ? 'dash-wait' : 'auth bg-stage'}
+          aria-busy="true"
+        />
+      );
     case 'signed-out':
       if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
       return (

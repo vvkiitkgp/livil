@@ -113,7 +113,7 @@ export function CollaboratorPicker({
   const ready = named && role.trim().length > 0 && !duplicate;
 
   const heading = useMemo(
-    () => (scope.trackCount > 1 ? `Credit on all ${scope.trackCount} tracks` : 'Add a credit'),
+    () => (scope.trackCount > 1 ? `Credit on all ${scope.trackCount} songs` : 'Add a credit'),
     [scope.trackCount],
   );
 

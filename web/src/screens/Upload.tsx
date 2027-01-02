@@ -7,6 +7,7 @@ import { CoverThumb } from '../components/CoverThumb';
 import { CollaboratorPicker } from '../components/CollaboratorPicker';
 import { TagField } from '../components/TagField';
 import { LevelMeter } from '../components/LevelMeter';
+import { TextField } from '../components/TextField';
 import { usePreviewPlayer, type PreviewState } from '../upload/preview';
 import { MAX_WEB_UPLOAD_BYTES } from '@shared/services/media';
 import { filesFromDataTransfer, pairAssets } from '../upload/files';
@@ -24,6 +25,9 @@ import { Choice, RightsDeclarationForm } from '../components/RightsDeclarationFo
 import { ROLES, getChipTone, isPresetRole } from '@shared/constants/roles';
 import { EMOTION_TAGS, mergeTags } from '@shared/constants/tags';
 import { ROLE_MAX_LENGTH } from '@shared/services/publishTrack';
+import { Icon, type IconName } from '../dash/Icon';
+import { Card, Note, PageHead, StatusLabel, type Tone } from '../dash/parts';
+import { plural } from '../format';
 
 /** Sentinel for the dropdown's "type your own" entry — never a stored role. */
 const CUSTOM_ROLE = '__custom__';
@@ -43,8 +47,6 @@ const qualityOf = (item: QueueItem) =>
 const formatSize = (bytes: number) =>
   bytes >= GB ? `${(bytes / GB).toFixed(2)} GB` : `${Math.max(1, Math.round(bytes / MB))} MB`;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 const isEditable = (item: QueueItem) => !LOCKED_STATUSES.has(item.status);
 
 /**
@@ -62,7 +64,7 @@ const STEP_LABELS: Record<StepKey, string> = {
   credits: 'Credits',
   tags: 'Tags',
   check: 'Copyright',
-  rights: 'Rights',
+  rights: 'Your rights',
   publish: 'Publish',
 };
 
@@ -315,8 +317,8 @@ export function Upload() {
         variant="ghost"
         size="sm"
         onClick={() => applyCoverToAll(item)}
-        title="Use this track's cover art on every track in this upload"
-        aria-label={`Use the cover art of ${item.title || item.media.name} for all tracks`}
+        title="Use this cover on every song in this upload"
+        aria-label={`Use the cover art of ${item.title || item.media.name} for all songs`}
       >
         Use for all
       </Button>
@@ -327,23 +329,21 @@ export function Upload() {
   const filesStep = (
     <>
       {restarted && (
-        <p className="stepnote" role="status">
-          Upload cancelled — nothing was published and the uploaded files were removed. Add
-          files to start again.
-        </p>
+        <Note role="status" title="Upload cancelled">
+          Nothing was published, and the uploaded files were removed. Add files to start again.
+        </Note>
       )}
       <StepIntro
-        title="Add your tracks"
+        title="Add your songs"
         action={
           pending.length > 1 && (
-            <Button variant="secondary" size="sm" onClick={() => pickCover('ALL')}>
-              Cover art for all {pending.length}
+            <Button variant="secondary" onClick={() => pickCover('ALL')}>
+              Same cover for all {pending.length}
             </Button>
           )
         }
       >
-        Audio or video, one file or a whole folder. Cover art in the same folder is matched
-        to its track by filename.
+        Audio or video. Cover art in the same folder is matched by its file name.
       </StepIntro>
       <div
         className="dropzone"
@@ -355,18 +355,18 @@ export function Upload() {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
+        <Icon name="upload" size={32} />
         <p className="dropzone__title">
-          {busyReadingDrop ? 'Reading folder…' : 'Drop tracks or a whole folder here'}
+          {busyReadingDrop ? 'Reading folder…' : 'Drop songs or a folder here'}
         </p>
         <p className="hint">
-          Up to {formatSize(MAX_WEB_UPLOAD_BYTES)} each · uploads resume if your connection
-          drops · cover art matched by filename
+          Up to {formatSize(MAX_WEB_UPLOAD_BYTES)} each. Uploads carry on if your connection
+          drops.
         </p>
         <div className="filerow">
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             onClick={() => filesInput.current?.click()}
           >
             Choose files
@@ -374,7 +374,6 @@ export function Upload() {
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             onClick={() => folderInput.current?.click()}
           >
             Choose folder
@@ -442,7 +441,7 @@ export function Upload() {
                 </dl>
                 {item.media.size > MAX_WEB_UPLOAD_BYTES && (
                   <span className="queue__error">
-                    Over the {formatSize(MAX_WEB_UPLOAD_BYTES)} limit — remove this file.
+                    Over the {formatSize(MAX_WEB_UPLOAD_BYTES)} limit. Remove this file.
                   </span>
                 )}
                 <LockedNote item={item} />
@@ -455,14 +454,11 @@ export function Upload() {
                   onWatch={() => setWatchingId(item.id)}
                 />
                 {isEditable(item) && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <IconButton
+                    icon="close"
+                    label={`Remove ${item.title || item.media.name}`}
                     onClick={() => removeItem(item)}
-                    aria-label="Remove"
-                  >
-                    ✕
-                  </Button>
+                  />
                 )}
               </div>
             </li>
@@ -482,87 +478,43 @@ export function Upload() {
   const detailsStep = (
     <>
       <StepIntro
-        title="Cover art, title, caption"
+        title="Cover art, title and caption"
         action={
           pending.length > 1 && (
-            <Button variant="secondary" size="sm" onClick={() => pickCover('ALL')}>
-              Cover art for all {pending.length}
+            <Button variant="secondary" onClick={() => pickCover('ALL')}>
+              Same cover for all {pending.length}
             </Button>
           )
         }
       >
-        Three steps for each track, ticked off as you go. Cover art and a title are needed to
-        publish — the title starts from the filename. The caption is up to you.
+        Every song needs cover art and a title. The title starts from the file name.
       </StepIntro>
       <ul className="queue">
         {queue.items.map(item => {
           const locked = !isEditable(item);
-          const hasArt = !!item.image;
-          const hasTitle = !!item.title.trim();
-          const hasCaption = !!item.description.trim();
-          // The first step still open is the one to look at next. A locked row has nothing
-          // left to do here, so it points at nothing.
-          const current = locked ? -1 : [hasArt, hasTitle, hasCaption].indexOf(false);
-          // No warning tone anywhere on this row. Every track arrives here without art, so
-          // a warning would greet the artist before they had done anything; the glowing
-          // marker on the open step is the prompt instead.
+          // No warning tone on a row missing its art: every song arrives here without one, so
+          // it would greet the artist with a mistake they had not made.
           return (
-            <li
-              key={item.id}
-              className="queue__row queue__row--steps"
-              data-status={item.status}
-            >
+            <li key={item.id} className="queue__row" data-status={item.status}>
+              <CoverThumb
+                file={item.image}
+                onClick={() => pickCover(item.id)}
+                disabled={locked}
+              />
               <div className="queue__main">
-                <ol className="tracksteps">
-                  <TrackStep n={1} label="Cover art" done={hasArt} current={current === 0}>
-                    <div className="trackstep__art">
-                      <CoverThumb
-                        file={item.image}
-                        onClick={() => pickCover(item.id)}
-                        disabled={locked}
-                      />
-                      {!locked && (
-                        <span className="hint">
-                          {hasArt
-                            ? 'Click the square to change it.'
-                            : 'Click the square to add one.'}
-                        </span>
-                      )}
-                      {shareCoverButton(item)}
-                    </div>
-                  </TrackStep>
-                  <TrackStep n={2} label="Title" done={hasTitle} current={current === 1} field>
-                    <input
-                      className="queue__field queue__title"
-                      value={item.title}
-                      onChange={e => queue.patch(item.id, { title: e.target.value })}
-                      disabled={locked}
-                      placeholder="Track title"
-                    />
-                  </TrackStep>
-                  {/* "Description" asked for metadata and got blank fields. The caption asks
-                      the artist for the one thing only they can write — what the track is to
-                      them. */}
-                  <TrackStep
-                    n={3}
-                    label="Caption"
-                    done={hasCaption}
-                    current={current === 2}
-                    optional
-                    field
-                  >
-                    <input
-                      className="queue__field queue__desc"
-                      value={item.description}
-                      onChange={e => queue.patch(item.id, { description: e.target.value })}
-                      disabled={locked}
-                      placeholder="How you feel about it — what this one means to you"
-                    />
-                  </TrackStep>
-                </ol>
                 <FileLine item={item} />
-                <LockedNote item={item} />
-                <SeekBar item={item} preview={preview} />
+                <div className="filerow">
+                  {!locked && (
+                    <Button
+                      variant={item.image ? 'ghost' : 'secondary'}
+                      size="sm"
+                      onClick={() => pickCover(item.id)}
+                    >
+                      {item.image ? 'Change cover' : 'Add cover art'}
+                    </Button>
+                  )}
+                  {shareCoverButton(item)}
+                </div>
               </div>
               <div className="queue__side">
                 <PreviewButton
@@ -570,6 +522,27 @@ export function Upload() {
                   preview={preview}
                   onWatch={() => setWatchingId(item.id)}
                 />
+              </div>
+              <div className="queue__wide queue__fields">
+                <TextField
+                  label="Title"
+                  value={item.title}
+                  onChange={e => queue.patch(item.id, { title: e.target.value })}
+                  disabled={locked}
+                  placeholder="Song title"
+                />
+                {/* "Description" asked for metadata and got blank fields. The caption asks
+                    the artist for the one thing only they can write: what the song is to
+                    them. */}
+                <TextField
+                  label="Caption (optional)"
+                  value={item.description}
+                  onChange={e => queue.patch(item.id, { description: e.target.value })}
+                  disabled={locked}
+                  placeholder="What this song means to you"
+                />
+                <LockedNote item={item} />
+                <SeekBar item={item} preview={preview} />
               </div>
             </li>
           );
@@ -580,7 +553,7 @@ export function Upload() {
           anything — nothing has gone wrong, the step just is not finished. */}
       {!complete.details && (
         <p className="hint stepgate" role="status">
-          Next unlocks once every track has cover art and a title.
+          Add cover art and a title to every song to go on.
         </p>
       )}
     </>
@@ -592,20 +565,16 @@ export function Upload() {
         title="Who made it"
         action={
           pending.length > 1 && (
-            <Button variant="secondary" size="sm" onClick={() => setCreditingId('ALL')}>
-              Credits for all {pending.length}
+            <Button variant="secondary" onClick={() => setCreditingId('ALL')}>
+              Add to all {pending.length} songs
             </Button>
           )
         }
       >
-        Say what you did on each track, then credit everyone else. People you tag confirm
-        their credit in the app.
+        Say what you did, then credit everyone else. People you tag confirm in the app.
       </StepIntro>
       <ul className="queue">
         {queue.items.map(item => (
-          // No warning tone on the row, for the same reason as Details: every track arrives
-          // without a role, so it would read as a mistake before the artist had done
-          // anything. The "You" chip glows instead — see `.credit--self[data-unset]`.
           <li key={item.id} className="queue__row" data-status={item.status}>
             <CoverThumb file={item.image} onClick={() => pickCover(item.id)} disabled />
             <div className="queue__main">
@@ -631,7 +600,7 @@ export function Upload() {
           credit list. */}
       {!complete.credits && (
         <p className="hint stepgate" role="status">
-          Next unlocks once you’ve said what you did on every track.
+          Say what you did on every song to go on.
         </p>
       )}
     </>
@@ -640,8 +609,8 @@ export function Upload() {
   const tagsStep = (
     <>
       <StepIntro title="How people find it">
-        Click the moods that fit, and type your own into the box — press space or Enter after
-        each one. Listeners never see these — they feed search.
+        Pick the moods that fit, and add your own. Listeners never see tags: they help people
+        find the song. This step is optional.
       </StepIntro>
 
       {/* Tags for the whole batch. Appends on every commit, like "credits for all" and for
@@ -653,7 +622,7 @@ export function Upload() {
           not offered — the per-row field is where a tag comes off a track. */}
       {pending.length > 1 && (
         <div className="queue__labelled batchtags">
-          <span className="queue__label">Tags for all {pending.length}</span>
+          <span className="queue__label">Tags for all {pending.length} songs</span>
           <TagField
             tags={batchTags}
             onChange={nextTags => {
@@ -663,8 +632,8 @@ export function Upload() {
                 queue.patchPendingWith(item => ({ tags: mergeTags(item.tags, added) }));
               }
             }}
-            label={`Tags applied to all ${pending.length} queued tracks`}
-            placeholder="lofi, latenight — press space or enter"
+            label={`Tags applied to all ${pending.length} songs`}
+            placeholder="Type a tag and press Enter"
             suggestions={EMOTION_TAGS}
           />
         </div>
@@ -686,8 +655,8 @@ export function Upload() {
                     tags={item.tags}
                     onChange={tags => queue.patch(item.id, { tags })}
                     disabled={locked}
-                    label="Tags for this track"
-                    placeholder="lofi, latenight — press space or enter"
+                    label="Tags for this song"
+                    placeholder="Type a tag and press Enter"
                     suggestions={EMOTION_TAGS}
                   />
                 </div>
@@ -703,10 +672,9 @@ export function Upload() {
   const checkStep = (
     <>
       <StepIntro title="Copyright check">
-        We upload your files and listen to each one with AudD, a music-recognition service,
-        to see whether it matches a released commercial recording. Covers you performed
-        yourself don't match — it only recognises the exact original recording. Nothing is
-        published yet.
+        We upload your files and check each one with AudD, a music-recognition service, to see
+        if it matches a released recording. A cover you performed yourself doesn&apos;t match.
+        Nothing is published yet.
       </StepIntro>
 
       <ul className="queue">
@@ -720,14 +688,11 @@ export function Upload() {
             </div>
             <div className="queue__side">
               {isEditable(item) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <IconButton
+                  icon="close"
+                  label={`Remove ${item.title || item.media.name}`}
                   onClick={() => removeItem(item)}
-                  aria-label="Remove"
-                >
-                  ✕
-                </Button>
+                />
               )}
             </div>
             {item.status === 'uploading' && (
@@ -740,17 +705,15 @@ export function Upload() {
       </ul>
 
       {failed.length > 0 && !queue.running && (
-        <p className="alert" role="alert">
-          {plural(failed.length, 'track')} didn't upload. Fix what's flagged on{' '}
-          {failed.length === 1 ? 'that row' : 'those rows'} and try again — the ones that
-          already went up won't be re-uploaded.
-        </p>
+        <Note tone="bad" role="alert" title={`${plural(failed.length, 'song')} didn't upload`}>
+          Fix what&apos;s flagged on {failed.length === 1 ? 'that song' : 'those songs'} and try
+          again. The ones that already went up won&apos;t be uploaded twice.
+        </Note>
       )}
 
       {(pending.length > 0 || queue.running) && (
         <div className="filerow">
           <Button
-            size="lg"
             disabled={
               pending.length === 0 ||
               missingArt > 0 ||
@@ -766,7 +729,7 @@ export function Upload() {
           >
             {failed.length > 0 && failed.length === pending.length
               ? 'Try again'
-              : `Upload & check ${plural(pending.length, 'track')}`}
+              : `Upload and check ${plural(pending.length, 'song')}`}
           </Button>
           {queue.running && (
             <Button variant="ghost" onClick={queue.cancelAll}>
@@ -777,25 +740,23 @@ export function Upload() {
       )}
 
       {complete.check && (
-        <p className="stepnote" data-tone={awaitingRights.length > 0 ? 'attention' : 'good'}>
+        <Note tone={awaitingRights.length > 0 ? 'info' : 'good'} role="status">
           {awaitingRights.length > 0
-            ? `${plural(awaitingRights.length, 'track')} matched a released recording. Next, tell us about your rights to ${awaitingRights.length === 1 ? 'it' : 'them'}.`
+            ? `${plural(awaitingRights.length, 'song')} matched a released recording. Next, tell us about your rights to ${awaitingRights.length === 1 ? 'it' : 'them'}.`
             : 'Check finished. Next, review and publish.'}
-        </p>
+        </Note>
       )}
     </>
   );
 
   const rightsStep = (
     <>
-      <StepIntro title="About those matches">
-        A match doesn't mean you've done anything wrong — you may have made the recording,
-        own it, or have a licence. Tell us which, and it can publish. You can change an answer
-        until you press Publish — after that it's final.
+      <StepIntro title={awaitingRights.length + answered.length === 1 ? 'About that match' : 'About those matches'}>
+        A match doesn&apos;t mean you did anything wrong. Tell us which of these is true, and it
+        can publish. You can change an answer until you press Publish. After that it&apos;s
+        final.
       </StepIntro>
-      {/* Uncapped: the rights form is tall, and inside the list's own scroll box it was
-          read through a letterbox with a second scrollbar. */}
-      <ul className="queue queue--uncapped">
+      <ul className="queue">
         {queue.items
           .filter(i => i.status === 'awaiting_rights' || i.rightsAnswer !== null)
           .map(item => (
@@ -818,22 +779,18 @@ export function Upload() {
                   un-saves the answer and reopens the form filled with it. */}
               {item.status === 'ready' && item.rightsDraft && (
                 <div className="queue__side">
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <IconButton
+                    icon="edit"
+                    label={`Edit your answer for ${item.title || item.media.name}`}
                     onClick={() => queue.editRights(item.id)}
-                    aria-label={`Edit your answer for ${item.title || item.media.name}`}
-                    title="Edit answer"
-                  >
-                    ✎
-                  </Button>
+                  />
                 </div>
               )}
               {/* Deliberately NOT styled as an error: a fingerprint match is not a finding
                   of infringement. Covers never reach here at all — fingerprinting matches
                   one specific master, and a cover is a different recording. */}
               {item.status === 'awaiting_rights' && (
-                <div className="queue__rights">
+                <div className="queue__wide">
                   <RightsDeclarationForm
                     // Keyed so reopening a saved answer mounts a fresh form from it.
                     key={item.rightsDraft ? 'editing' : 'new'}
@@ -891,16 +848,12 @@ export function Upload() {
               ) : item.status === 'publishing' ? (
                 <span className="hint">Publishing…</span>
               ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <IconButton
+                  icon="close"
+                  label={`Don't publish ${item.title}`}
                   disabled={publishing}
                   onClick={() => removeItem(item)}
-                  aria-label={`Don't publish ${item.title}`}
-                  title="Don't publish this one"
-                >
-                  ✕
-                </Button>
+                />
               )}
             </div>
           </li>
@@ -908,13 +861,13 @@ export function Upload() {
       </ul>
 
       {(pending.length > 0 || awaitingRights.length > 0) && (
-        <p className="alert" role="alert">
+        <Note tone="warn" role="alert">
           {pending.length > 0 &&
-            `${plural(pending.length, 'track')} still ${pending.length === 1 ? 'needs' : 'need'} uploading and checking. `}
+            `${plural(pending.length, 'song')} still ${pending.length === 1 ? 'needs' : 'need'} uploading and checking. `}
           {awaitingRights.length > 0 &&
-            `${plural(awaitingRights.length, 'track')} still ${awaitingRights.length === 1 ? 'needs' : 'need'} a rights answer. `}
-          Only the tracks listed here will publish.
-        </p>
+            `${plural(awaitingRights.length, 'song')} still ${awaitingRights.length === 1 ? 'needs' : 'need'} a rights answer. `}
+          Only the songs listed here will publish.
+        </Note>
       )}
 
       {ready.length > 0 && (
@@ -924,7 +877,7 @@ export function Upload() {
               ? 'I grant Livil permission to stream this recording in the app'
               : `I grant Livil permission to stream these ${ready.length} recordings in the app`
           }
-          hint="Required to publish. You keep your rights — this lets Livil play it to listeners."
+          hint="Required to publish. You keep your rights. This lets Livil play it to listeners."
           selected={grantedStreaming}
           onSelect={() => setGrantedStreaming(v => !v)}
           compact
@@ -934,7 +887,6 @@ export function Upload() {
 
       <div className="filerow">
         <Button
-          size="lg"
           disabled={ready.length === 0 || publishing || !grantedStreaming}
           busy={publishing}
           onClick={() => {
@@ -942,17 +894,17 @@ export function Upload() {
             queue.publishAll().finally(() => setPublishing(false));
           }}
         >
-          {ready.length > 1 ? `Publish ${ready.length} tracks` : 'Publish'}
+          {ready.length > 0 ? `Publish ${plural(ready.length, 'song')}` : 'Publish'}
         </Button>
         {done.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={queue.clearFinished}>
+          <Button variant="ghost" onClick={queue.clearFinished}>
             Clear {done.length} published
           </Button>
         )}
         {/* Changing anything after the upload means re-uploading: the details went up with
             the files, and a track's media cannot be swapped once it is stored. */}
         {held.length > 0 && !publishing && (
-          <Button variant="ghost" size="sm" onClick={() => {
+          <Button variant="ghost" onClick={() => {
             queue.cancelAll();
             setStepKey('details');
           }}>
@@ -982,19 +934,43 @@ export function Upload() {
   const following = steps[stepIndex + 1];
 
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">Loading dock</p>
-          <h1 className="display page__title">Upload</h1>
-        </div>
-      </header>
+    <div className="d-page">
+      <PageHead
+        title="Upload"
+        sub="Add one song or a whole folder. Nothing goes live until you press Publish."
+      />
+
+      <Card flush>
+        <ol className="steps" aria-label="Upload steps">
+          {steps.map((key, i) => {
+            const state = key === step ? 'current' : i < stepIndex ? 'past' : 'upcoming';
+            const ticked = state === 'past' && complete[key];
+            return (
+              <li key={key} className="steps__item">
+                <button
+                  type="button"
+                  className="steps__btn"
+                  data-state={state}
+                  data-complete={ticked || undefined}
+                  disabled={!reachable(key)}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                  aria-label={`${i + 1}. ${STEP_LABELS[key]}${ticked ? ', done' : ''}`}
+                  onClick={() => go(key)}
+                >
+                  <span className="steps__num">
+                    {ticked ? <Icon name="check" size={14} /> : i + 1}
+                  </span>
+                  <span className="steps__label">{STEP_LABELS[key]}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
 
       {/* The meter is a sibling of the card, not a child: it is a read-out on playback, and
-          the card is a form. On a wide screen it floats in the margin beside the card
-          (absolute, so appearing mid-preview cannot shove the form sideways); narrower, it
-          drops underneath. */}
-      <div className="stage">
+          the card is a form. Beside the card on a wide screen, above it on a narrow one. */}
+      <div className="stage" data-metered={metered ? true : undefined}>
         {metered && (
           <LevelMeter
             tap={preview.tap}
@@ -1004,43 +980,20 @@ export function Upload() {
           />
         )}
 
-        <section className="card card--wide card--centred wizard">
-          <ol className="steps" aria-label="Upload steps">
-            {steps.map((key, i) => {
-              const state = key === step ? 'current' : i < stepIndex ? 'past' : 'upcoming';
-              return (
-                <li key={key} className="steps__item">
-                  <button
-                    type="button"
-                    className="steps__btn"
-                    data-state={state}
-                    data-complete={(state === 'past' && complete[key]) || undefined}
-                    disabled={!reachable(key)}
-                    aria-current={state === 'current' ? 'step' : undefined}
-                    onClick={() => go(key)}
-                  >
-                    <span className="steps__num">{i + 1}</span>
-                    <span className="steps__label">{STEP_LABELS[key]}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-
-          <p className="kicker steps__count">
-            Step {stepIndex + 1} of {steps.length}
-            {queue.items.length > 0 && ` · ${plural(queue.items.length, 'track')}`}
-          </p>
-
+        <Card className="wizard">
           {bodies[step]}
 
           {step !== 'publish' && (
             <div className="wizard__nav">
-              <Button variant="ghost" onClick={back} disabled={stepIndex === 0}>
-                Back
-              </Button>
+              {stepIndex > 0 ? (
+                <Button variant="secondary" onClick={back}>
+                  Back
+                </Button>
+              ) : (
+                <span />
+              )}
               {following && (
-                <Button variant="secondary" onClick={next} disabled={!complete[step]}>
+                <Button onClick={next} disabled={!complete[step]}>
                   Next: {STEP_LABELS[following]}
                 </Button>
               )}
@@ -1048,12 +1001,12 @@ export function Upload() {
           )}
           {step === 'publish' && (
             <div className="wizard__nav">
-              <Button variant="ghost" onClick={back}>
+              <Button variant="secondary" onClick={back}>
                 Back
               </Button>
             </div>
           )}
-        </section>
+        </Card>
       </div>
 
       <input
@@ -1155,7 +1108,7 @@ function StepIntro({
   return (
     <div className="stepintro">
       <div className="rowbetween">
-        <h2 className="card__title">{title}</h2>
+        <h2>{title}</h2>
         {action && <div className="filerow">{action}</div>}
       </div>
       <p className="hint stepintro__body">{children}</p>
@@ -1163,59 +1116,29 @@ function StepIntro({
   );
 }
 
-/**
- * One stop on a track's Details checklist: a numbered marker that becomes a tick once the
- * step is done. `field` makes the body a `<label>`, so the step's name is also its input's
- * accessible name; the cover-art step holds a button, which a label would wrongly activate.
- */
-function TrackStep({
-  n,
+/** A round, icon-only button. The label is its accessible name and its tooltip. */
+function IconButton({
+  icon,
   label,
-  done,
-  current,
-  optional,
-  field,
-  children,
+  onClick,
+  disabled,
 }: {
-  n: number;
+  icon: IconName;
   label: string;
-  done: boolean;
-  current: boolean;
-  optional?: boolean;
-  field?: boolean;
-  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
 }) {
-  const Body = field ? 'label' : 'div';
   return (
-    <li
-      className="trackstep"
-      data-done={done || undefined}
-      data-current={current || undefined}
+    <button
+      type="button"
+      className="d-iconbtn"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
     >
-      <span className="trackstep__marker" aria-hidden="true">
-        {done ? (
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none">
-            <path
-              d="M20 6 9 17l-5-5"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        ) : (
-          n
-        )}
-      </span>
-      <Body className="trackstep__body">
-        <span className="trackstep__head">
-          <span className="trackstep__label">{label}</span>
-          {optional && !done && <span className="trackstep__optional">Optional</span>}
-          <span className="visually-hidden">{done ? '(done)' : '(to do)'}</span>
-        </span>
-        {children}
-      </Body>
-    </li>
+      <Icon name={icon} />
+    </button>
   );
 }
 
@@ -1239,14 +1162,14 @@ function LockedNote({ item }: { item: QueueItem }) {
       : item.status === 'publishing'
         ? 'Publishing…'
         : item.status === 'uploading' || item.status === 'checking'
-          ? 'Uploading — locked while it goes up'
-          : 'Uploaded — use “Go back and edit” on the Publish step to change it';
+          ? 'Uploading, locked while it goes up'
+          : 'Uploaded. Use “Go back and edit” on the Publish step to change it.';
   return <span className="hint queue__locked">{text}</span>;
 }
 
 /** The copyright check's result for one row, in plain words. */
 function CheckStatus({ item }: { item: QueueItem }) {
-  let tone: 'good' | 'attention' | 'muted' | 'working' = 'muted';
+  let tone: Tone = 'neutral';
   let text: string;
 
   switch (item.status) {
@@ -1255,43 +1178,45 @@ function CheckStatus({ item }: { item: QueueItem }) {
       break;
     case 'failed':
       text = "Didn't upload";
-      tone = 'attention';
+      tone = 'bad';
       break;
     case 'uploading':
-      text = `Uploading · ${Math.round(item.fraction * 100)}%`;
-      tone = 'working';
+      text = `Uploading, ${Math.round(item.fraction * 100)}%`;
+      tone = 'info';
       break;
     case 'checking':
       text = 'Checking with AudD…';
-      tone = 'working';
+      tone = 'info';
       break;
     case 'awaiting_rights':
-      text = `Possible match: ${item.matchDescription} — needs your answer`;
-      tone = 'attention';
+      text = `Possible match: ${item.matchDescription} (needs your answer)`;
+      tone = 'wait';
       break;
     default: {
       const scan = item.scan;
       if (item.rightsAnswer && item.rightsAnswer !== 'cancelled') {
         text = `Matched ${item.matchDescription} · ${ANSWER_LABELS[item.rightsAnswer]}`;
-        tone = 'attention';
+        tone = 'wait';
       } else if (scan?.status === 'complete' && scan.matchFound === false) {
         text = 'No copyright match found';
         tone = 'good';
       } else if (scan?.status === 'skipped') {
         // The only skip today is video, which AudD is not yet trusted to read.
-        text = 'Not checked — video scanning isn’t switched on yet. It can still publish.';
+        text = 'Not checked: video checks aren’t switched on yet. It can still publish.';
       } else {
         // Fail-safe, never fail-silent: an outage must not read as a clean result.
-        text = "Couldn't check right now — it can still publish.";
+        text = "Couldn't check right now. It can still publish.";
       }
     }
   }
 
   return (
-    <span className="checkstatus" data-tone={tone}>
-      <span className="checkstatus__dot" aria-hidden="true" />
+    <StatusLabel
+      tone={tone}
+      icon={tone === 'good' ? 'check' : tone === 'info' ? 'clock' : tone === 'neutral' ? undefined : 'info'}
+    >
       {text}
-    </span>
+    </StatusLabel>
   );
 }
 
@@ -1306,29 +1231,16 @@ function PreviewButton({
   onWatch: () => void;
 }) {
   const playing = preview.playingId === item.id;
+  const name = item.title || item.media.name;
   if (item.mode === 'video') {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onWatch}
-        aria-label="Watch preview"
-        title="Watch this file before publishing"
-      >
-        ▶
-      </Button>
-    );
+    return <IconButton icon="play" label={`Watch ${name}`} onClick={onWatch} />;
   }
   return (
-    <Button
-      variant="ghost"
-      size="sm"
+    <IconButton
+      icon={playing ? 'pause' : 'play'}
+      label={`${playing ? 'Pause' : 'Play'} ${name}`}
       onClick={() => preview.toggle(item.id, item.media)}
-      aria-label={playing ? 'Pause preview' : 'Play preview'}
-      title={playing ? 'Pause' : 'Play to check this file'}
-    >
-      {playing ? '❚❚' : '▶'}
-    </Button>
+    />
   );
 }
 
@@ -1385,30 +1297,28 @@ function CreditsEditor({
     ownRoleCustom || (item.uploaderRole !== '' && !isPresetRole(item.uploaderRole));
 
   return (
-    <div className="credits">
-      {/* The uploader's own credit, first — it is the one credit every track has. */}
-      <label className="credit credit--self" data-unset={!item.uploaderRole.trim() || undefined}>
-        <span className="credit__name">You</span>
+    <div className="queue__fields">
+      {/* The uploader's own credit, first — it is the one credit every song has. */}
+      <label className="field">
+        <span className="field__label">What did you do?</span>
         {/* Human roles only. An AI role describes what a TOOL did, and the tool gets
             credited as a collaborator in its own right — "AI vocals" is never an answer to
             what the person uploading did. */}
         {ownRoleIsCustom ? (
           <input
-            className="credit__role-input"
+            className="field__input"
             value={item.uploaderRole}
             disabled={locked}
             autoFocus={ownRoleCustom}
             maxLength={ROLE_MAX_LENGTH}
             placeholder="e.g. Tabla"
-            aria-label="Your role on this track"
             onChange={e => onUploaderRole(e.target.value)}
           />
         ) : (
           <select
-            className="credit__role-select"
+            className="field__input"
             value={item.uploaderRole}
             disabled={locked}
-            aria-label="Your role on this track"
             onChange={e => {
               if (e.target.value === CUSTOM_ROLE) {
                 setOwnRoleCustom(true);
@@ -1421,7 +1331,7 @@ function CreditsEditor({
               onUploaderRole(e.target.value);
             }}
           >
-            <option value="">what did you do?</option>
+            <option value="">Choose</option>
             {ROLES.map(r => (
               <option key={r} value={r}>
                 {r}
@@ -1432,27 +1342,33 @@ function CreditsEditor({
         )}
       </label>
 
-      {item.collaborators.map(c => (
-        <span key={c.clientId} className="credit" data-tone={getChipTone(c.kind)}>
-          <span className="credit__name">{c.name}</span>
-          <span className="credit__role">{c.role}</span>
+      <div className="field">
+        <span className="field__label">Other people</span>
+        <div className="credits">
+          {item.collaborators.map(c => (
+            <span key={c.clientId} className="credit" data-tone={getChipTone(c.kind)}>
+              <span className="credit__name">{c.name}</span>
+              <span className="credit__role">{c.role}</span>
+              {!locked && (
+                <button
+                  type="button"
+                  className="credit__remove"
+                  aria-label={`Remove ${c.name} as ${c.role}`}
+                  onClick={() => onRemoveCredit(c.clientId)}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </span>
+          ))}
           {!locked && (
-            <button
-              type="button"
-              className="credit__remove"
-              aria-label={`Remove ${c.name} as ${c.role}`}
-              onClick={() => onRemoveCredit(c.clientId)}
-            >
-              ×
+            <button type="button" className="credit credit--add" onClick={onAddCredit}>
+              <Icon name="plus" size={14} />
+              Add person
             </button>
           )}
-        </span>
-      ))}
-      {!locked && (
-        <button type="button" className="credit credit--add" onClick={onAddCredit}>
-          {item.collaborators.length === 0 ? '＋ Add credits' : '＋'}
-        </button>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

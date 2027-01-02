@@ -155,6 +155,21 @@ each. The two profile screens are the standing counter-example.
 
 Current counts are regenerated into [../architecture/inventory.md](../architecture/inventory.md).
 
+## Web dashboard (light)
+
+The signed-in web dashboard is the one light surface. Sign-in, password reset, username choice,
+the LT1 page, the public share pages and the whole mobile app stay dark.
+
+- **Scope:** `useDashTheme()` puts `dash` on `<body>` while `AppShell` is mounted, and
+  `web/src/styles/dash.css` redefines the shared variables under it. Write overrides as
+  `.dash .thing`: the file is imported first, so equal specificity loses to `styles.css`.
+- **Parts:** build pages from `web/src/dash/` (`PageHead`, `Card`, `StatCards`, `DataTable`,
+  `Calendar`, `StatusLabel`, `Note`, `EmptyState`, `ErrorState`, `LoadingRows`, form fields), never
+  a page's own version. `npm --prefix web run dev` shows every part at `/studio/_parts`.
+- **Failed loads are not empty.** Use `useLoad` with `ErrorState`. Reads in `web/src/data/creator.ts`
+  and `analytics.ts` throw, so an outage never shows as "no songs" or zero plays.
+- Buttons stay outlined. Text is Inter in sentence case, and artists read "songs", not "tracks".
+
 ## Related
 
 - [coding.md](coding.md) · [../architecture/client.md](../architecture/client.md)

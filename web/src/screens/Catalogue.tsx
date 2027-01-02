@@ -1,8 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import type { Session } from '@supabase/supabase-js';
+import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useShell } from '../components/AppShell';
+import { DataTable, type Column } from '../dash/DataTable';
+import {
+  ButtonLink,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  Note,
+  PageHead,
+  SearchField,
+  SongCell,
+  StatusLabel,
+  Tabs,
+} from '../dash/parts';
+import { useLoad } from '../dash/useLoad';
 import {
   fetchCreatorPosts,
   attachSearchOpens,
@@ -19,305 +33,255 @@ import {
   type PostRemoval,
 } from '@shared/services/postRemovals';
 import { supabase } from '../supabase';
-import {
-  bitrateKbps,
-  formatBitrate,
-  formatBytes,
-  formatCount,
-  formatDate,
-  formatDuration,
-} from '../format';
+import { bitrateKbps, formatBitrate, formatBytes, formatDay, formatDuration } from '../format';
 
-type Ctx = { session: Session };
-type SortKey =
-  | 'publishedAt'
-  | 'title'
-  | 'plays'
-  | 'searchOpens'
-  | 'likes'
-  | 'comments'
-  | 'reposts'
-  | 'sizeBytes';
 type Filter = 'all' | 'audio' | 'video';
 
+const number = (
+  key: 'plays' | 'searchOpens' | 'likes' | 'comments' | 'reposts',
+  title: string,
+): Column<CreatorPost> => ({
+  key,
+  title,
+  numeric: true,
+  sortValue: p => p[key],
+  cell: p => p[key].toLocaleString(),
+});
+
+const COLUMNS: Column<CreatorPost>[] = [
+  {
+    key: 'title',
+    title: 'Song',
+    sortValue: p => p.title.toLowerCase(),
+    cell: p => (
+      <SongCell
+        title={p.title}
+        coverUrl={p.coverUrl}
+        to={`/tracks/${p.postId}`}
+        sub={`${p.mediaKind === 'video' ? 'Video' : 'Audio'} · ${formatDuration(p.durationSeconds)}`}
+      />
+    ),
+  },
+  {
+    key: 'publishedAt',
+    title: 'Published',
+    date: true,
+    sortValue: p => Date.parse(p.publishedAt),
+    cell: p => formatDay(p.publishedAt),
+  },
+  number('plays', 'Plays'),
+  // Distinct PEOPLE who found this through search, not opens. One listener finding the same
+  // song five times is one person who wanted it.
+  number('searchOpens', 'Searches'),
+  number('likes', 'Likes'),
+  number('comments', 'Comments'),
+  number('reposts', 'Reposts'),
+  {
+    key: 'sizeBytes',
+    title: 'File',
+    numeric: true,
+    sortValue: p => p.sizeBytes,
+    cell: p => (
+      <span className="d-two-lines">
+        {formatBytes(p.sizeBytes)}
+        {p.sizeBytes && p.durationSeconds ? (
+          <small>{formatBitrate(bitrateKbps(p.sizeBytes, p.durationSeconds))}</small>
+        ) : null}
+      </span>
+    ),
+  },
+];
+
 /**
- * Every track the artist has uploaded, as a table.
- *
- * A table rather than the mobile app's 2-up card grid, and that is the whole point: the
- * question being asked here is "how did each one do", and comparing numbers wants columns.
- * A grid of covers on a 1440px screen shows eight thumbnails and zero data.
+ * Every song the artist has uploaded, as a table: the question asked here is "how did each
+ * one do", and comparing numbers wants columns.
  */
 export function Catalogue() {
-  const { session } = useOutletContext<Ctx>();
-  const navigate = useNavigate();
-  const [posts, setPosts] = useState<CreatorPost[] | null>(null);
-  // Removed posts do not appear above: a takedown DELETES the post, so the catalogue —
-  // which reads posts — simply stops seeing it. Without this section the track would
-  // vanish with no explanation, which is the whole complaint this answers.
-  const [removals, setRemovals] = useState<PostRemoval[]>([]);
-  // Blocked tracks are absent from `posts` by construction — a takedown deletes the post —
-  // so they are fetched separately and rendered as rows of their own. Without this the
-  // owner's upload disappears from the owner's own catalogue with no explanation.
-  const [blocked, setBlocked] = useState<BlockedTrack[]>([]);
-  /** The blocked track the creator has asked to delete, while they confirm it. */
-  const [confirmDelete, setConfirmDelete] = useState<BlockedTrack | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [sort, setSort] = useState<SortKey>('publishedAt');
-  const [asc, setAsc] = useState(false);
-  const [filter, setFilter] = useState<Filter>('all');
+  const { session } = useShell();
+  const userId = session.user.id;
+  const load = useLoad(userId, () => fetchCreatorPosts(userId, 200));
+  const loaded = load.status === 'ready' ? load.data : null;
 
+  // Second pass: the table renders on the songs, and the search column fills in a moment
+  // later. Blocking the whole page on it would be slower to show something nobody waits for.
+  const [withOpens, setWithOpens] = useState<CreatorPost[] | null>(null);
   useEffect(() => {
+    if (!loaded) return;
     let cancelled = false;
-    // Never blocks the catalogue: `fetchMyRemovals` resolves to [] on any failure, so a
-    // notice query that errors costs a notice rather than the page.
-    fetchMyRemovals(supabase).then(setRemovals);
-    fetchMyBlockedTracks(supabase, session.user.id).then(setBlocked);
-
-    fetchCreatorPosts(session.user.id, 200)
-      .then(p => {
-        if (!cancelled) setPosts(p);
-        // Second pass: the catalogue renders on the tracks, and the search column fills in a
-        // moment later. Blocking the whole table on an analytics number would make the page
-        // feel slower to show something nobody is waiting on.
-        return attachSearchOpens(p).then(withOpens => {
-          if (!cancelled) setPosts(withOpens);
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setPosts([]);
-      });
+    void attachSearchOpens(loaded).then(next => {
+      if (!cancelled) setWithOpens(next);
+    });
     return () => {
       cancelled = true;
     };
-  }, [session.user.id]);
+  }, [loaded]);
+  const posts = withOpens ?? loaded;
 
-  const rows = useMemo(() => {
-    if (!posts) return [];
-    const filtered = filter === 'all' ? posts : posts.filter(p => p.mediaKind === filter);
-    const dir = asc ? 1 : -1;
-    return [...filtered].sort((a, b) => {
-      if (sort === 'title') return a.title.localeCompare(b.title) * dir;
-      if (sort === 'publishedAt') {
-        return (Date.parse(a.publishedAt) - Date.parse(b.publishedAt)) * dir;
-      }
-      if (sort === 'sizeBytes') {
-        // Unknown sizes sort last in either direction rather than pretending to be 0 —
-        // an old track without a size is not the smallest track.
-        const av = a.sizeBytes ?? -1;
-        const bv = b.sizeBytes ?? -1;
-        if (av < 0 && bv < 0) return 0;
-        if (av < 0) return 1;
-        if (bv < 0) return -1;
-        return (av - bv) * dir;
-      }
-      return (a[sort] - b[sort]) * dir;
+  // Removed posts do not appear above: a takedown DELETES the post, so this page, which
+  // reads posts, simply stops seeing it. These two lists are what keep the track from
+  // vanishing with no explanation. Neither blocks the page: both resolve to [] on failure.
+  const [removals, setRemovals] = useState<PostRemoval[]>([]);
+  const [blocked, setBlocked] = useState<BlockedTrack[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchMyRemovals(supabase).then(r => {
+      if (!cancelled) setRemovals(r);
     });
-  }, [posts, sort, asc, filter]);
+    void fetchMyBlockedTracks(supabase, userId).then(b => {
+      if (!cancelled) setBlocked(b);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
-  function toggleSort(key: SortKey) {
-    if (key === sort) {
-      setAsc(a => !a);
-    } else {
-      setSort(key);
-      // Numbers and dates are most useful largest-first; titles alphabetical.
-      setAsc(key === 'title');
-    }
-  }
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  /** The blocked song the creator has asked to delete, while they confirm it. */
+  const [confirmDelete, setConfirmDelete] = useState<BlockedTrack | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
-  const header = (key: SortKey, label: string, numeric = false) => (
-    <th className={numeric ? 'num' : undefined} aria-sort={sort === key ? (asc ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="th" onClick={() => toggleSort(key)}>
-        {label}
-        <span className="th__caret" aria-hidden="true">
-          {sort === key ? (asc ? '▲' : '▼') : ''}
-        </span>
-      </button>
-    </th>
+  const q = query.trim().toLowerCase();
+  const rows = (posts ?? []).filter(
+    p => (filter === 'all' || p.mediaKind === filter) && p.title.toLowerCase().includes(q),
   );
+  // REPOSTS ONLY. A removed repost has no track of yours to list, so it needs a notice of its
+  // own. A removed UPLOAD does have one: it is in `blocked`.
+  const removedReposts = removals.filter(r => r.kind === 'repost');
 
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">The set list</p>
-          <h1 className="display page__title">Catalogue</h1>
-        </div>
-        <div className="filters">
-          {(['all', 'audio', 'video'] as const).map(f => (
-            <button
-              key={f}
-              type="button"
-              className="chip"
-              data-active={filter === f || undefined}
-              onClick={() => setFilter(f)}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className="d-page">
+      <PageHead title="Songs" sub="Everything you have uploaded, and how each one is doing.">
+        <ButtonLink to="/upload" variant="primary" icon="upload">
+          Upload
+        </ButtonLink>
+      </PageHead>
 
-      {/* REPOSTS ONLY. A removed repost has no track of yours to list, so it needs a
-          notice of its own. A removed UPLOAD does have one — it appears as a blocked row
-          in the table below, which is where its owner will look for it. */}
-      {removals.filter(r => r.kind === 'repost').length > 0 && (
-        <div className="removals">
-          {removals.filter(r => r.kind === 'repost').map(r => (
-            <div className="removal panel" key={r.id}>
-              <p className="removal__title">
-                {removalHeadline(r)}
-                {r.trackTitle ? ` — “${r.trackTitle}”` : ''}
-              </p>
-              {r.reason && <p className="removal__reason">{r.reason}</p>}
-              <p className="removal__note">{removalBody(r)}</p>
-              {r.caption && <p className="removal__note">Your caption: “{r.caption}”</p>}
-              <div className="removal__actions">
+      {removedReposts.map(r => (
+        <Note
+          key={r.id}
+          tone="warn"
+          title={`${removalHeadline(r)}${r.trackTitle ? `: “${r.trackTitle}”` : ''}`}
+          action={
+            <Button
+              variant="ghost"
+              onClick={() => {
+                // Dismisses the NOTICE. The post is already gone and the moderation ledger is
+                // untouched: nobody clears a strike by tidying up here.
+                void dismissRemoval(supabase, r.id).then(ok => {
+                  if (ok) setRemovals(list => list.filter(x => x.id !== r.id));
+                });
+              }}
+            >
+              Delete notice
+            </Button>
+          }
+        >
+          {r.reason && <p>{r.reason}</p>}
+          <p>{removalBody(r)}</p>
+          {r.caption && <p>Your caption: “{r.caption}”</p>}
+        </Note>
+      ))}
+
+      {/* Above the table and never filtered away: somebody whose upload was removed is
+          looking for it. Shown even when it is the only upload they ever made, or the page
+          would say "No songs yet" about a song that was taken down. */}
+      {blocked.map(b => (
+        <Note
+          key={b.trackId}
+          tone="bad"
+          title={
+            <>
+              {b.title}{' '}
+              <StatusLabel tone="bad" icon="close">
+                Blocked
+              </StatusLabel>
+            </>
+          }
+          action={
+            <Button variant="destructive" onClick={() => setConfirmDelete(b)}>
+              Delete permanently
+            </Button>
+          }
+        >
+          <p>{b.reason ?? 'No reason was recorded.'}</p>
+          <p>
+            Hidden from everyone but you, and it cannot be played. Blocked on{' '}
+            {formatDay(b.takenDownAt)}.
+          </p>
+        </Note>
+      ))}
+      {deleteFailed && (
+        <Note tone="bad" role="alert">
+          We couldn&apos;t delete that song. Nothing was removed, so try again.
+        </Note>
+      )}
+
+      {load.status === 'error' ? (
+        <ErrorState what="your songs" onRetry={load.retry} />
+      ) : posts === null ? (
+        <LoadingRows rows={6} />
+      ) : posts.length === 0 ? (
+        blocked.length === 0 && (
+          <Card>
+            <EmptyState
+              icon="music"
+              title="No songs yet"
+              action={
+                <ButtonLink to="/upload" variant="primary" icon="upload">
+                  Upload a song
+                </ButtonLink>
+              }
+            >
+              Your songs show here once you publish them.
+            </EmptyState>
+          </Card>
+        )
+      ) : (
+        <Card>
+          <div className="d-toolbar">
+            <Tabs
+              label="Show"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { key: 'all', label: 'All', count: posts.length },
+                { key: 'audio', label: 'Audio' },
+                { key: 'video', label: 'Video' },
+              ]}
+            />
+            <SearchField label="Search your songs" value={query} onChange={setQuery} />
+          </div>
+          {rows.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="No songs match"
+              action={
                 <Button
-                  variant="ghost"
-                  size="sm"
+                  variant="secondary"
                   onClick={() => {
-                    // Dismisses the NOTICE. The post is already gone and the moderation
-                    // ledger is untouched — nobody clears a strike by tidying up here.
-                    void dismissRemoval(supabase, r.id).then(ok => {
-                      if (ok) setRemovals(list => list.filter(x => x.id !== r.id));
-                    });
+                    setQuery('');
+                    setFilter('all');
                   }}
                 >
-                  Delete this notice
+                  Show all songs
                 </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {posts === null && <div className="skeleton skeleton--rows" />}
-
-      {/* `blocked.length` is part of this condition, and leaving it out was a real bug:
-          a creator whose ONLY upload had been taken down was told "Nothing published yet"
-          while their blocked row sat in a table that never rendered — the exact silent
-          disappearance the blocked card exists to prevent. The mobile profile guarded
-          this; the web catalogue did not. */}
-      {posts !== null && rows.length === 0 && blocked.length === 0 && (
-        <div className="empty panel">
-          <p className="empty__title">
-            {filter === 'all' ? 'Nothing published yet' : `No ${filter} tracks`}
-          </p>
-          <p className="hint">
-            {filter === 'all'
-              ? 'Your catalogue will fill in here as you publish.'
-              : 'Try a different filter.'}
-          </p>
-          {filter === 'all' && (
-            /* Router navigation, not `window.location`: the app is served under the
-               `/studio` basename, so a raw href lands on the marketing apex instead. */
-            <Button onClick={() => navigate('/upload')}>Upload music</Button>
+              }
+            >
+              Try another word or show all songs.
+            </EmptyState>
+          ) : (
+            <DataTable
+              label="Your songs"
+              columns={COLUMNS}
+              rows={rows}
+              rowKey={p => p.postId}
+              rowHref={p => `/tracks/${p.postId}`}
+              initialSort={{ key: 'publishedAt', ascending: false }}
+            />
           )}
-        </div>
-      )}
-
-      {posts !== null && (rows.length > 0 || blocked.length > 0) && (
-        <div className="tablewrap panel">
-          <table className="table">
-            <thead>
-              <tr>
-                <th className="table__art" />
-                {header('title', 'Title')}
-                <th>Kind</th>
-                <th className="num">Length</th>
-                {header('sizeBytes', 'Size', true)}
-                <th className="num">Bitrate</th>
-                {header('publishedAt', 'Published')}
-                {header('plays', 'Plays', true)}
-                {/* Distinct PEOPLE who found this through search — not opens. One listener
-                    finding the same song five times is one person who wanted it. */}
-                {header('searchOpens', 'Searches', true)}
-                {header('likes', 'Likes', true)}
-                {header('comments', 'Comments', true)}
-                {header('reposts', 'Reposts', true)}
-              </tr>
-            </thead>
-            <tbody>
-              {/* Blocked first: somebody whose upload was removed is looking for it, and
-                  burying it under everything still live is the wrong way round. */}
-              {blocked.map(b => (
-                <tr key={b.trackId} data-blocked="true">
-                  <td className="table__art">
-                    {b.coverUrl ? (
-                      <img src={b.coverUrl} alt="" />
-                    ) : (
-                      <span className="stripes table__art-empty" />
-                    )}
-                  </td>
-                  <td>
-                    {/* Not a link. There is no post to open, and a dead link would be a
-                        second small mystery on top of the first. */}
-                    <span className="table__title">{b.title}</span>
-                    <div className="removal__reason">{b.reason ?? 'No reason was recorded.'}</div>
-                    <div className="hint">
-                      Hidden from your followers and from everyone else — only you can see
-                      this. It cannot be played.
-                    </div>
-                    <div className="removal__actions">
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => setConfirmDelete(b)}
-                      >
-                        Delete permanently
-                      </Button>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="badge" data-kind="blocked">Blocked</span>
-                  </td>
-                  <td className="num">{formatDuration(b.durationSeconds)}</td>
-                  <td className="num">—</td>
-                  <td className="num">—</td>
-                  <td>{formatDate(b.takenDownAt)}</td>
-                  <td className="num">—</td>
-                  <td className="num">—</td>
-                  <td className="num">—</td>
-                  <td className="num">—</td>
-                  <td className="num">—</td>
-                </tr>
-              ))}
-
-              {rows.map(p => (
-                <tr key={p.postId}>
-                  <td className="table__art">
-                    {p.coverUrl ? (
-                      <img src={p.coverUrl} alt="" />
-                    ) : (
-                      <span className="stripes table__art-empty" />
-                    )}
-                  </td>
-                  <td>
-                    <Link className="table__title" to={`/tracks/${p.postId}`}>
-                      {p.title}
-                    </Link>
-                  </td>
-                  <td>
-                    <span className="badge" data-kind={p.mediaKind}>
-                      {p.mediaKind}
-                    </span>
-                  </td>
-                  <td className="num">{formatDuration(p.durationSeconds)}</td>
-                  <td className="num">{formatBytes(p.sizeBytes)}</td>
-                  <td className="num muted">
-                    {formatBitrate(bitrateKbps(p.sizeBytes, p.durationSeconds))}
-                  </td>
-                  <td>{formatDate(p.publishedAt)}</td>
-                  <td className="num num--strong">{formatCount(p.plays)}</td>
-                  <td className="num">{formatCount(p.searchOpens)}</td>
-                  <td className="num">{formatCount(p.likes)}</td>
-                  <td className="num">{formatCount(p.comments)}</td>
-                  <td className="num">{formatCount(p.reposts)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </Card>
       )}
 
       {/* `window.confirm` is banned here for the same reason `Alert.alert` is banned in
@@ -326,11 +290,7 @@ export function Catalogue() {
       {confirmDelete && (
         <ConfirmDialog
           title={`Delete “${confirmDelete.title}” permanently?`}
-          body={
-            'This removes the track for good and cannot be undone. It does not lift the '
-            + 'block, and it does not remove the record of why the track was taken down — '
-            + 'that is kept separately.'
-          }
+          body="This cannot be undone. It does not lift the block, and the record of why the song was taken down is kept separately."
           confirmLabel="Delete permanently"
           destructive
           busy={deleting}
@@ -338,11 +298,12 @@ export function Catalogue() {
           onConfirm={() => {
             const target = confirmDelete;
             setDeleting(true);
+            setDeleteFailed(false);
             // Permitted since the strike moved to the moderation ledger: deleting the
             // track can no longer erase the record of why it went.
             void deleteBlockedTrack(supabase, target.trackId)
               .then(() => setBlocked(list => list.filter(x => x.trackId !== target.trackId)))
-              .catch(() => {/* row stays on screen; nothing was deleted */})
+              .catch(() => setDeleteFailed(true))
               .finally(() => {
                 setDeleting(false);
                 setConfirmDelete(null);

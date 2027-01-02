@@ -1,5 +1,6 @@
 @import './styles/tokens.css';
 @import './styles/backstage.css';
+@import './styles/dash.css';
 
 /*
  * Base styles.
@@ -72,33 +73,9 @@ a {
   flex-direction: column;
 }
 
-.app__body {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 20px;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
 .topbar__mark {
   font-weight: 650;
   letter-spacing: -0.01em;
-}
-
-.topbar__right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 /* ── Type ────────────────────────────────────────────────────────────────── */
@@ -167,10 +144,6 @@ a {
   max-width: 460px;
 }
 
-.card--wide {
-  max-width: 560px;
-}
-
 /* ── Upload ──────────────────────────────────────────────────────────────── */
 
 .dropzone {
@@ -212,20 +185,19 @@ a {
 
 /* ── Upload steps ────────────────────────────────────────────────────────── */
 
-/* The upload card, stepped. Wider than `.card--wide` because the step rail has seven
-   stops; the meter's gutter offset in `.stage .meter` is half of this width. */
 .wizard {
-  max-width: 640px;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
 }
 
 .steps {
   list-style: none;
   margin: 0;
-  padding: 0 0 14px;
+  padding: 14px 16px;
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -308,10 +280,6 @@ a {
   box-shadow: 0 0 0 3px var(--purple-dim);
 }
 
-.steps__count {
-  margin: -6px 0 0;
-}
-
 .stepintro {
   display: flex;
   flex-direction: column;
@@ -331,60 +299,6 @@ a {
   border-top: 1px solid var(--border);
 }
 
-/* The summary line under the copyright check. Purple for "needs you", never red: a match
-   is a question, not a verdict. */
-.stepnote {
-  margin: 0;
-  padding: 10px 12px;
-  font-size: var(--text-base);
-  line-height: 1.5;
-  border-radius: 10px;
-  border: 1px solid var(--purple-deep);
-  background: var(--purple-dim);
-  color: var(--purple-light);
-}
-
-.stepnote[data-tone='good'] {
-  border-color: var(--border);
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-/* One track's copyright-check result. */
-.checkstatus {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.checkstatus__dot {
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-pill);
-  background: var(--text-muted);
-}
-
-.checkstatus[data-tone='good'] .checkstatus__dot { background: var(--info); }
-.checkstatus[data-tone='attention'] { color: var(--purple-light); }
-.checkstatus[data-tone='attention'] .checkstatus__dot { background: var(--purple-neon); }
-.checkstatus[data-tone='working'] .checkstatus__dot {
-  background: var(--purple-neon);
-  animation: checkpulse 1s ease-in-out infinite alternate;
-}
-
-@keyframes checkpulse {
-  from { opacity: 0.35; }
-  to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .checkstatus[data-tone='working'] .checkstatus__dot { animation: none; }
-}
-
 /* Phone: the step names go, the numbers stay — seven labels do not fit, and the heading
    of the step below says where you are. */
 @media (max-width: 560px) {
@@ -401,29 +315,34 @@ a {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  /* Raised with the row: captioned fields made each row ~110px, and the old 320px cap left
-     less than three of them visible before the list started scrolling. */
-  max-height: 440px;
-  overflow-y: auto;
-}
-
-.queue--uncapped {
-  max-height: none;
-  overflow-y: visible;
+  gap: 12px;
 }
 
 .queue__row {
-  position: relative;
-  display: flex;
-  /* Top-aligned since the fields became captioned boxes: centring a 44px thumb against a
-     three-line stack leaves it floating in the middle of nothing. */
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 12px 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 14px;
+  padding: 16px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
+}
+
+/* The Files step has no cover beside the text, so the text takes that column too. */
+.queue__row > .queue__main:first-child {
+  grid-column: 1 / 3;
+}
+
+/* A block under the whole row: the fields, the rights form. */
+.queue__wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.queue__fields {
+  display: grid;
+  gap: 14px;
 }
 
 .queue__row[data-status='done'] {
@@ -513,44 +432,11 @@ a {
   border-color: var(--purple-deep);
 }
 
-/* These read as fields at rest — filled, outlined, and captioned.
-   They were borderless-until-focus on the theory that a prefilled filename is usually
-   already right, so a stack of boxes would look like a form to fill in. In practice the
-   opposite failed: the title looked like a heading and the description like helper text,
-   so nobody discovered they were editable at all. Discoverability wins; the fill is kept
-   quiet so the row still reads as a row. */
-.queue__field {
-  width: 100%;
-  font: inherit;
-  background: var(--input-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  outline: none;
-  cursor: text;
-  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
-}
-
-.queue__field:hover:not(:disabled) {
-  border-color: var(--purple-deep);
-}
-
-.queue__field:focus {
-  border-color: var(--purple);
-  /* Same focus ring as `.field__input` — one focus language across the studio. */
-  box-shadow: 0 0 0 3px var(--purple-dim);
-}
-
-.queue__field:disabled {
-  opacity: 0.7;
-  cursor: default;
-}
-
 /* The caption that says which field is which. Without it two identical boxes are a guess. */
 .queue__label {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-muted);
 }
 
@@ -558,17 +444,6 @@ a {
   display: flex;
   flex-direction: column;
   gap: 3px;
-}
-
-.queue__title {
-  font-weight: 650;
-  color: var(--white);
-  padding: 6px 8px;
-}
-
-.queue__title::placeholder {
-  color: var(--text-muted);
-  font-weight: 400;
 }
 
 /* Preview scrubber. Shown only on the row currently previewing, so twelve rows do not
@@ -639,135 +514,6 @@ a {
   color: var(--error);
 }
 
-.queue__desc {
-  font-size: var(--text-base);
-  color: var(--white);
-  padding: 6px 8px;
-}
-
-.queue__desc::placeholder {
-  color: var(--text-muted);
-}
-
-/* The Details step's per-track checklist: cover art → title → caption, each a numbered
-   marker joined by a rail, ticked when done. The marker borrows `.steps__num`'s outlined
-   dot so the card reads as the wizard's stepper, one level down. */
-.tracksteps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.trackstep {
-  position: relative;
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  column-gap: 12px;
-  padding-bottom: 14px;
-}
-
-.trackstep:last-child {
-  padding-bottom: 4px;
-}
-
-/* The rail from this marker down to the next one; purple once this step is done, so the
-   finished stretch of the checklist reads as one lit line. */
-.trackstep:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  left: 12px;
-  top: 28px;
-  bottom: 4px;
-  width: 1px;
-  transform: translateX(-50%);
-  background: var(--border);
-  transition: background-color var(--dur-fast) ease;
-}
-
-.trackstep[data-done]:not(:last-child)::before {
-  background: var(--purple-deep);
-}
-
-/* Outlined, never filled — the no-solid-purple rule. The tick is what says "done". */
-.trackstep__marker {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease;
-}
-
-.trackstep[data-current] .trackstep__marker {
-  border-color: var(--purple);
-  color: var(--purple-neon);
-  background: var(--purple-dim);
-  box-shadow: 0 0 0 3px var(--purple-dim);
-}
-
-.trackstep[data-done] .trackstep__marker {
-  border-color: var(--purple);
-  color: var(--purple-neon);
-}
-
-.trackstep__body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* As tall as the marker, so the step's name sits level with its number. */
-.trackstep__head {
-  min-height: 24px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.trackstep__label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-.trackstep[data-current] .trackstep__label {
-  color: var(--white);
-}
-
-.trackstep[data-done] .trackstep__label {
-  color: var(--purple-light);
-}
-
-.trackstep__optional {
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.trackstep__art {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.trackstep__art .thumb {
-  width: 56px;
-  height: 56px;
-}
-
 /* The Files step's per-file facts, each labelled. */
 .filefacts {
   margin: 0;
@@ -782,7 +528,7 @@ a {
   font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-secondary);
 }
 
@@ -837,12 +583,6 @@ a {
   background: var(--purple-dim);
   border: 1px solid var(--purple-deep);
   border-radius: 12px;
-}
-
-.done__title {
-  margin: 0;
-  font-weight: 650;
-  color: var(--purple-light);
 }
 
 /* ── Modal / cropper ─────────────────────────────────────────────────────── */
@@ -927,16 +667,6 @@ a {
 .queue__row[data-status='awaiting_rights'] {
   flex-wrap: wrap;
   border-color: var(--purple);
-}
-
-.queue__rights {
-  /* Its own full-width line beneath the row's existing columns. */
-  flex: 0 0 100%;
-  margin: 10px 0 0;
-  padding: 12px 14px;
-  border: 1px solid var(--purple);
-  border-radius: 12px;
-  background: var(--purple-dim);
 }
 
 .queue__rightstitle {
@@ -1070,7 +800,7 @@ a {
   top: 0;
   width: 5px;
   height: 10px;
-  border: solid var(--white);
+  border: solid var(--on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -1115,32 +845,6 @@ a {
   border-radius: var(--radius-md);
   background: var(--purple-dim);
 }
-
-.removal__title {
-  margin: 0 0 6px;
-  font-size: var(--text-base);
-  font-weight: 700;
-  color: var(--white);
-}
-
-/* The operator's own words, set apart so it reads as a quotation rather than as ours. */
-.removal__reason {
-  margin: 0 0 8px;
-  padding-left: 10px;
-  border-left: 2px solid var(--purple);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--white);
-}
-
-.removal__note {
-  margin: 0 0 4px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.removal__actions { margin-top: 8px; }
 
 /* "Nothing published" has to be readable at a glance — skimming past a zero is exactly
    how the wrong row got taken down. */
@@ -1388,7 +1092,7 @@ a.btn {
 }
 
 .btn--destructive {
-  color: var(--white);
+  color: var(--on-accent);
   background: var(--error);
 }
 
@@ -1475,79 +1179,9 @@ a.btn {
   cursor: progress;
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════════
    DASHBOARD
    ═══════════════════════════════════════════════════════════════════════════ */
-
-/* ── Top bar ────────────────────────────────────────────────────────────── */
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  border-bottom: 1px solid var(--border);
-  /* Translucent so the stage gradient shows through as you scroll under it. */
-  background: rgba(10, 10, 15, 0.82);
-  backdrop-filter: blur(12px);
-}
-
-.topbar__inner {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  height: var(--topbar-h);
-  padding: 0 var(--space-6);
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-}
-
-.topbar__brand {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  text-decoration: none;
-  flex-shrink: 0;
-}
-
-.topbar__sub {
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.topbar__nav {
-  display: flex;
-  gap: var(--space-1);
-  flex: 1;
-}
-
-.navlink {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition: color var(--dur-fast) ease, background var(--dur-fast) ease;
-}
-
-.navlink:hover {
-  color: var(--white);
-}
-
-.navlink.active {
-  color: var(--purple-neon);
-  background: var(--purple-dim);
-}
-
-.topbar__right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
 
 /* ── Avatar ─────────────────────────────────────────────────────────────── */
 
@@ -1571,86 +1205,11 @@ a.btn {
 
 .avatar__initial {
   font-family: var(--font-display);
-  color: var(--white);
+  color: var(--on-accent);
   line-height: 1;
 }
 
-/* ── Account menu ───────────────────────────────────────────────────────── */
-
-.menu {
-  position: relative;
-}
-
-.menu__trigger {
-  display: grid;
-  place-items: center;
-  padding: 2px;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) ease;
-}
-
-.menu__trigger:hover,
-.menu__trigger[aria-expanded='true'] {
-  border-color: var(--purple);
-}
-
-.menu__panel {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  min-width: 190px;
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.menu__identity {
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.menu__name {
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.menu__item {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--white);
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.menu__item:hover {
-  background: var(--purple-dim);
-  color: var(--purple-neon);
-}
-
 /* ── Page frame ─────────────────────────────────────────────────────────── */
-
-.app__body {
-  flex: 1;
-  display: block;
-  padding: 0;
-}
 
 .page {
   max-width: var(--content-max);
@@ -1676,98 +1235,11 @@ a.btn {
   color: var(--purple-neon);
   text-decoration: none;
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 .linkish:hover {
   text-decoration: underline;
-}
-
-/* ── Overview ───────────────────────────────────────────────────────────── */
-
-.overview {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: var(--space-10);
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .overview {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* The whole left column travels together, so `sticky` lives here rather than on the pass:
-   the store card below it must not scroll out from under the thing it hangs off. */
-.overview__side {
-  position: sticky;
-  top: calc(var(--topbar-h) + var(--space-6));
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.overview__pass {
-  /* A pass hangs; a slight tilt keeps it from reading as another panel. */
-  transform: rotate(-1.5deg);
-}
-
-/* The one thing in the studio that says the app exists, now that the early-access prompt
-   has retired with the waitlist. A standing pointer, not a prompt: it asks for nothing,
-   so — unlike the card it replaces — there is nothing to dismiss. */
-.getapp {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.pass__tagline {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  margin-top: calc(var(--space-2) * -1);
-}
-
-.pass__photo {
-  height: 132px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.pass__photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.pass__photo-empty {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.pass__specs {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.overview__main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.overview__title {
-  font-size: var(--text-display);
-  margin-top: var(--space-2);
 }
 
 /* ── Metrics ────────────────────────────────────────────────────────────── */
@@ -1797,7 +1269,7 @@ a.btn {
 .metric__label {
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-secondary);
 }
 
@@ -1823,7 +1295,7 @@ a.btn {
   margin: 0;
   font-size: var(--text-md);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 /* ── Recent releases ────────────────────────────────────────────────────── */
@@ -1856,59 +1328,6 @@ a.btn {
   background: var(--purple-dim);
 }
 
-.release__art,
-.table__art img,
-.table__art-empty {
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  flex-shrink: 0;
-  display: block;
-}
-
-.release__art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.release__art-empty {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.release__main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.release__title {
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.release__plays {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  flex-shrink: 0;
-}
-
-.release__plays-n {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--purple-light);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ── Table ──────────────────────────────────────────────────────────────── */
 
 .tablewrap {
@@ -1937,7 +1356,7 @@ a.btn {
   border-bottom: 1px solid var(--border);
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-secondary);
   font-weight: 400;
 }
@@ -1968,24 +1387,9 @@ a.btn {
   color: var(--purple-neon);
 }
 
-.th__caret {
-  font-size: 8px;
-  color: var(--purple-neon);
-}
-
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.num--strong {
-  color: var(--purple-light);
-  font-weight: 700;
-}
-
-.table__art {
-  width: 46px;
-  padding-right: 0;
 }
 
 .table__title {
@@ -2037,7 +1441,7 @@ a.btn {
   font: inherit;
   font-size: var(--text-sm);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -2072,7 +1476,7 @@ a.btn {
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--purple);
-  color: var(--white);
+  color: var(--on-accent);
   text-align: center;
 }
 
@@ -2121,7 +1525,7 @@ a.btn {
   font: inherit;
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
@@ -2144,7 +1548,7 @@ a.btn {
 .badge {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   padding: 3px var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
@@ -2165,7 +1569,7 @@ a.btn {
   gap: var(--space-2);
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
   color: var(--text-secondary);
 }
@@ -2217,7 +1621,7 @@ a.btn {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-display-sm);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--white);
 }
 
@@ -2262,7 +1666,7 @@ a.btn {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-display-sm);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 .profile__bio {
@@ -2276,7 +1680,6 @@ a.btn {
   font-size: var(--text-display);
   margin: var(--space-2) 0 var(--space-2);
 }
-
 
 /* ── Track detail ───────────────────────────────────────────────────────── */
 
@@ -2293,28 +1696,6 @@ a.btn {
   }
 }
 
-.detail__preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  position: sticky;
-  top: calc(var(--topbar-h) + var(--space-6));
-}
-
-.detail__previewnote {
-  max-width: 340px;
-}
-
-.detail__main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.metrics--four .metric {
-  padding: var(--space-4);
-}
-
 .metric__value[data-strong] {
   color: var(--purple-light);
 }
@@ -2328,10 +1709,6 @@ a.btn {
 .player {
   width: 100%;
   height: 40px;
-}
-
-.panel--danger {
-  border-color: var(--error-border);
 }
 
 /* ── Phone frame ────────────────────────────────────────────────────────── */
@@ -2437,7 +1814,7 @@ a.btn {
   left: 10px;
   font-size: 10px;
   letter-spacing: 1px;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   padding: 3px 8px;
   border-radius: var(--radius-pill);
   background: rgba(10, 10, 15, 0.75);
@@ -2498,21 +1875,10 @@ a.btn {
   margin-top: var(--space-2);
 }
 
-.table .muted {
-  color: var(--text-muted);
-}
-
 /* Avatars crop square but READ round, so the mask has to match where the photo will
    actually be clipped — otherwise you frame a face that the app then cuts the ears off. */
 .cropframe[data-round] {
   border-radius: var(--radius-pill);
-}
-
-.profile__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 520px;
 }
 
 .linkrow {
@@ -2523,16 +1889,6 @@ a.btn {
 
 .linkrow .field {
   flex: 1;
-}
-
-.counter {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  text-align: right;
-}
-
-.counter[data-over] {
-  color: var(--error);
 }
 
 .avatarpick {
@@ -2595,21 +1951,6 @@ a.btn {
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--text-muted);
-}
-
-.analytics__toggle {
-  margin-bottom: var(--space-6);
-}
-
-.analytics__note {
-  margin-top: var(--space-6);
-  max-width: 620px;
-}
-
-/* A single narrow column inside a wide page reads as abandoned in the corner unless it is
-   centred. Only the upload form needs this — every other screen fills its width. */
-.card--centred {
-  margin-inline: auto;
 }
 
 /* ── Credits ─────────────────────────────────────────────────────────────── */
@@ -2690,50 +2031,6 @@ a.btn {
 }
 
 .credit__remove:hover {
-  color: var(--white);
-}
-
-/* The uploader's own credit. Purple rather than the amber/blue tones the others carry:
-   it is the one credit that is never awaiting anybody's confirmation. */
-.credit--self {
-  border-color: var(--purple-deep);
-  background: var(--purple-dim);
-  cursor: pointer;
-}
-
-.credit__role-input {
-  font: inherit;
-  font-size: var(--text-xs);
-  color: var(--white);
-  background: none;
-  border: none;
-  outline: none;
-  width: 120px;
-}
-
-.credit__role-select {
-  font: inherit;
-  font-size: var(--text-xs);
-  color: var(--purple-neon);
-  background: none;
-  border: none;
-  outline: none;
-  cursor: pointer;
-  max-width: 160px;
-}
-
-/* The unset state has to look unfinished — publishing is blocked on it — but not wrong:
-   every track arrives unset, so amber here greeted the artist with a warning before they
-   had done anything. It glows like the open step in the Details checklist instead: "this
-   one next". `:has()` on a select's value does not work (the attribute is not the live
-   value), so the row is flagged from the DOM instead, via data-unset on the label. */
-.credit--self[data-unset] {
-  border-color: var(--purple);
-  box-shadow: 0 0 0 3px var(--purple-dim);
-}
-
-.credit__role-select option {
-  background: var(--surface);
   color: var(--white);
 }
 
@@ -2979,7 +2276,7 @@ a.btn {
   margin-top: 10px;
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-muted);
 }
 
@@ -3054,14 +2351,17 @@ a.btn {
  * The SIDE-ON layout is the base — pill in one column, readings stacked in the other —
  * because it is the one that works everywhere: phone, tablet, and inside the video preview
  * modal, where the meter shares a panel with the picture and a tall column would fight the
- * video for height. The tall gutter column is the special case, and it is scoped to
- * `.stage .meter` so it applies to the upload card's meter and nothing else.
+ * video for height. The tall column is the special case, and it is scoped to
+ * `.stage > .meter` so it applies to the upload card's meter and nothing else.
  *
  * Written this way round deliberately. With the column as the base, the modal's meter would
  * need the side-on rules restated for it, and two copies of a layout drift.
  */
 .stage {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
 }
 
 .meter {
@@ -3111,7 +2411,7 @@ a.btn {
   margin: 0;
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--purple-light);
 }
 
@@ -3174,7 +2474,7 @@ a.btn {
   transform: translateY(-50%);
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-muted);
 }
 
@@ -3307,7 +2607,7 @@ a.btn {
   margin: 0;
   font-size: var(--text-sm);
   letter-spacing: var(--tracking-cta);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--purple-neon);
 }
 
@@ -3333,19 +2633,22 @@ a.btn {
 }
 
 /*
- * The gutter column — the upload card's meter on a wide screen only.
+ * The column beside the upload card, on a wide screen only.
  *
- * Absolute so that appearing the moment playback starts cannot shove the form sideways, and
  * `.stage >` so it never reaches the meter inside the video modal, which stays side-on at
  * every width.
  */
 @media (min-width: 1081px) {
-  .stage .meter {
-    position: absolute;
-    top: 0;
-    /* Into the gutter to the right of the centred card — half the upload card's width. */
-    left: calc(50% + 320px + var(--space-6));
-    width: 176px;
+  .stage[data-metered] {
+    grid-template-columns: minmax(0, 1fr) 190px;
+  }
+
+  /* First in the markup, so that it sits above the card on a narrow screen. */
+  .stage > .meter {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3373,16 +2676,6 @@ a.btn {
   .stage .meter .meter__scale,
   .stage .meter .meter__ticks {
     height: 220px;
-  }
-}
-
-/* Narrower than the gutter: the meter is a block above the card. Below the card would be
-   worse — it would sit under a queue that is already scrolling. */
-@media (max-width: 1080px) {
-  .stage .meter {
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto var(--space-4);
   }
 }
 
@@ -3421,15 +2714,6 @@ a.btn {
   .queue__main {
     order: 3;
     flex-basis: 100%;
-  }
-
-  /* The Details checklist carries its own art, so the side holds only the preview button.
-     Pinned to the corner, level with the first step's name — wrapped, it would sit alone on
-     an otherwise empty first line; kept in-line, it would narrow every field by its width. */
-  .queue__row--steps .queue__side {
-    position: absolute;
-    top: 6px;
-    right: 8px;
   }
 
   /* No thumb competes for the line on the Files step either, so the facts keep the line
@@ -3510,14 +2794,8 @@ a.btn {
 /*
  * Wide enough that the verdict sentence is not a five-line ribbon: the ladder, its words
  * and the tick scale already spend ~140px before any text is set.
- *
- * `position: static` is not redundant. The modal is rendered outside `.stage` so the gutter
- * rule should never reach it — but that rule positions absolutely, and if this modal is
- * ever moved back inside the stage the meter would fly into the page margin behind the
- * overlay. Cheap insurance against a very confusing bug.
  */
 .videopreview__stage .meter {
-  position: static;
   flex-shrink: 0;
   width: 330px;
 }
@@ -3595,39 +2873,6 @@ a.btn {
    for the shell, which has no single owner.
 */
 @media (max-width: 720px) {
-  /* The top bar was one unwrapping flex row: brand + three nav links + Upload +
-     avatar, inside a fixed 60px height. Below roughly 600px that is wider than
-     the screen, so it ran off the edge and took the page's horizontal scroll
-     with it. It now wraps to two rows — identity and actions, then navigation. */
-  .topbar__inner {
-    height: auto;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-  }
-
-  .topbar__right {
-    /* Keeps Upload and the avatar hard right once the nav has wrapped away. */
-    margin-left: auto;
-  }
-
-  .topbar__nav {
-    order: 3;
-    flex-basis: 100%;
-    /* Scroll the links rather than wrapping them into a ragged second block —
-       three today, and this is where a fourth would otherwise break the layout. */
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .topbar__nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .navlink {
-    white-space: nowrap;
-  }
 
   /* Title and its controls stop competing for one line. */
   .page__head {
@@ -3654,34 +2899,6 @@ a.btn {
  * survived, and the card went on overlaying the page. A rule that loses the cascade looks
  * exactly like a rule that was never written.
  */
-@media (max-width: 900px) {
-  /* In two columns the pass is a sticky sidebar and reads correctly. Stacked, it becomes the
-     first block in a single column — pinned while everything after it scrolls underneath.
-     Sticky only makes sense beside something, never above it.
-     The sticky rule lives on `.overview__side` (the column carrying the pass AND the
-     get-the-app card), so that is the element to release. Unsticking only the pass left the
-     whole column pinned on phones, with the stats and releases scrolling underneath it.
-     Do NOT set `position: static` on `.overview__pass` here: `.pass` is `relative` and anchors
-     its absolutely-positioned punch and sticker. Made static, they anchor to the full-width
-     column instead and the "100% REAL" sticker drifts off the pass. */
-  .overview__side {
-    position: static;
-  }
-
-  .overview__pass {
-    /* The tilt is charm at 300px wide. Full-bleed on a phone it pushes the rotated corners
-       past the viewport and gives the whole page a horizontal scrollbar. */
-    transform: none;
-    max-width: 420px;
-  }
-}
-
-@media (max-width: 1000px) {
-  /* Same fault, different breakpoint — a sticky sidebar with nothing left beside it. */
-  .detail__preview {
-    position: static;
-  }
-}
 
 /* ── Team messages (ops) ─────────────────────────────────────────────────── */
 
@@ -3885,6 +3102,6 @@ a.btn {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   color: var(--text-secondary);
 }

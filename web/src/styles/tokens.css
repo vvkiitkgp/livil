@@ -53,6 +53,13 @@
   --tracking-label: 2px;
   --tracking-cta: 1px;
 
+  /* Labels and titles are upper case in the dark look; the light dashboard sets `none`. */
+  --caps: uppercase;
+
+  /* Text on a solid purple or red fill. Not `--white`, which is the page's TEXT colour and
+     turns dark in the light dashboard. */
+  --on-accent: #ffffff;
+
   /* ── Chrome ─────────────────────────────────────────────────────────── */
   --topbar-h: 60px;
   --cta-h: 56px;

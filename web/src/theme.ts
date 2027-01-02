@@ -8,10 +8,19 @@
  *
  * Adding a token to the shared file makes it available here with no change to this file.
  */
+import type { CSSProperties } from 'react';
 import { COLORS } from '@shared/theme/colors';
 
 const toCssVarName = (key: string): string =>
   `--${key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`;
+
+/**
+ * The same tokens as a React `style`. The phone preview uses it to stay dark inside the light
+ * dashboard, which redefines these variables for everything around it.
+ */
+export const APP_THEME_STYLE = Object.fromEntries(
+  Object.entries(COLORS).map(([key, value]) => [toCssVarName(key), value]),
+) as CSSProperties;
 
 /** Install the token set on :root. Call once, before first paint. */
 export function installThemeVars(target: HTMLElement = document.documentElement): void {
