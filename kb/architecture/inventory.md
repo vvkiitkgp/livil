@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-624 TypeScript file(s) under `src/`, 122,580 lines.
+626 TypeScript file(s) under `src/`, 122,706 lines.
 
 ## Size hotspots
 
@@ -26,8 +26,8 @@ reading alone (Constitution P28).
 
 | File | Lines |
 |---|---:|
-| `src/screens/main/ConversationScreen.tsx` | 3253 |
-| `src/screens/main/UploadScreen.tsx` | 2607 |
+| `src/screens/main/ConversationScreen.tsx` | 3259 |
+| `src/screens/main/UploadScreen.tsx` | 2617 |
 | `src/components/FullScreenPlayer.tsx` | 2534 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
 | `src/screens/main/HomeScreen.tsx` | 1516 |
@@ -110,12 +110,12 @@ case the call fails silently wherever its result is discarded.
 
 ## Screens
 
-81 file(s), 37,045 lines.
+81 file(s), 37,061 lines.
 
 | File | Lines |
 |---|---:|
-| `src/screens/main/ConversationScreen.tsx` | 3253 |
-| `src/screens/main/UploadScreen.tsx` | 2607 |
+| `src/screens/main/ConversationScreen.tsx` | 3259 |
+| `src/screens/main/UploadScreen.tsx` | 2617 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
 | `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/screens/main/UserProfileScreen.tsx` | 1479 |
@@ -398,7 +398,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Services
 
-131 file(s), 24,538 lines.
+132 file(s), 24,622 lines.
 
 | File | Lines |
 |---|---:|
@@ -412,8 +412,8 @@ case the call fails silently wherever its result is discarded.
 | `src/services/albums.ts` | 523 |
 | `src/services/spotify.ts` | 514 |
 | `src/services/profileService.ts` | 511 |
+| `src/services/uploads.ts` | 486 |
 | `src/services/messages.ts` | 482 |
-| `src/services/uploads.ts` | 462 |
 | `src/services/__tests__/spotify.test.ts` | 433 |
 | `src/services/__tests__/stagedUpload.test.ts` | 416 |
 | `src/services/playlists.ts` | 390 |
@@ -506,6 +506,7 @@ case the call fails silently wherever its result is discarded.
 | `src/services/mutuals.ts` | 66 |
 | `src/services/session.ts` | 66 |
 | `src/services/activeConversation.ts` | 62 |
+| `src/services/__tests__/uploadTooLarge.test.ts` | 60 |
 | `src/services/__tests__/videoSize.test.ts` | 59 |
 | `src/services/__tests__/waveformLosslessGuard.test.ts` | 59 |
 | `src/services/__tests__/chatGifMessage.test.ts` | 57 |
