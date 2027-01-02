@@ -9,6 +9,8 @@
 export const FEATURES = [
   /** The sideways "People you may know" row in Home and Search. */
   'people_row',
+  /** The notification bell and its page in the web studio. */
+  'web_notifications',
 ] as const satisfies readonly string[];
 
 export type Feature = (typeof FEATURES)[number];

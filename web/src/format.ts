@@ -43,6 +43,17 @@ export function formatDate(iso: string): string {
   });
 }
 
+/** "5 min ago", "3 h ago", then the same words as `formatDate`. For things that just happened. */
+export function formatAgo(iso: string, now = Date.now()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return '—';
+  const minutes = Math.floor((now - then) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return formatDate(iso);
+}
+
 /** "28 Dec", with the year only when it is not this one. For table columns. */
 export function formatDay(iso: string, now = new Date()): string {
   const then = new Date(iso);

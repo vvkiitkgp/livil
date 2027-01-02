@@ -337,6 +337,23 @@ select pg_temp.assert_int('#24 no reply notification from someone the post autho
 reset role;
 update profiles set comments_friends_only = false where id = 'e1111111-0000-0000-0000-000000000001';
 
+-- ── Direct reads and writes, which the web studio's bell uses to mark rows read ──
+insert into activity_notifications (id, recipient_id, type, actor_id) values
+  ('e6666666-0000-0000-0000-000000000001', 'e1111111-0000-0000-0000-000000000001', 'new_fan', 'e1111111-0000-0000-0000-000000000003'),
+  ('e6666666-0000-0000-0000-000000000002', 'e1111111-0000-0000-0000-000000000002', 'new_fan', 'e1111111-0000-0000-0000-000000000003');
+select pg_temp.set_user('e1111111-0000-0000-0000-000000000001');
+set role authenticated;
+select pg_temp.assert_int('#25 you see only your own notification rows',
+  (select count(*) from activity_notifications where id in
+    ('e6666666-0000-0000-0000-000000000001', 'e6666666-0000-0000-0000-000000000002')), 1);
+update activity_notifications set is_read = true where id in
+  ('e6666666-0000-0000-0000-000000000001', 'e6666666-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.assert('#26 you can mark your own row read',
+  (select is_read from activity_notifications where id = 'e6666666-0000-0000-0000-000000000001'), true);
+select pg_temp.assert('#26 …and never someone else''s',
+  (select is_read from activity_notifications where id = 'e6666666-0000-0000-0000-000000000002'), false);
+
 -- ── A deleted comment takes its likes notification with it ──────────────────
 reset role;
 select pg_temp.set_user('e1111111-0000-0000-0000-000000000003');

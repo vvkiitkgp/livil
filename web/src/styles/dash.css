@@ -655,6 +655,10 @@ body.dash {
   color: var(--text-secondary);
 }
 
+.d-drop__empty .btn {
+  margin-top: 12px;
+}
+
 .d-drop__who {
   padding: 10px 20px;
   overflow-wrap: anywhere;
@@ -1454,7 +1458,7 @@ body.dash {
   list-style: none;
 }
 
-.d-notes a {
+.d-notes li > * {
   display: flex;
   gap: 14px;
   padding: 14px 20px;
@@ -1462,7 +1466,7 @@ body.dash {
   border-bottom: 1px solid var(--line);
 }
 
-.d-notes li:last-child a {
+.d-notes li:last-child > * {
   border-bottom: 0;
 }
 
@@ -1503,7 +1507,7 @@ body.dash {
   font-weight: 500;
 }
 
-.d-notes a[data-unread] b {
+.d-notes [data-unread] b {
   font-weight: 600;
 }
 
