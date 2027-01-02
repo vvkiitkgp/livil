@@ -77,6 +77,12 @@ has its own exit.
 drift-corrects toward `positionRef` and takes an eager seek on paused scrubs. It carries
 `playInBackground={false}` and no notification controls.
 
+A tall or square video fills the screen with its edges cropped. A landscape one rests at its
+full width, a third of the way down, clear of the header and the song name; both pinch between
+the two (`src/utils/videoFrame.ts`, also used by the upload preview, `FullScreenFrame`). The
+shape comes from `tracks.video_width` / `video_height`, saved at upload and read by track id,
+or from the video itself when it loads. Either one may be missing.
+
 **`FullScreenPlayer` must never set `disableAudioSessionManagement`.** On iOS that flag is a
 process-wide singleton; setting it would stop the engine claiming the `.playback` category,
 and audio would be silenced by the ring switch and die in the background.

@@ -41,6 +41,8 @@ export type MediaPlayerProps = {
    *  a parent can reason about how the frame will be cropped elsewhere (the
    *  repost screen previews the story crop with it). */
   onNaturalAspect?: (aspect: number) => void;
+  /** The same, as pixels. */
+  onNaturalSize?: (size: { width: number; height: number }) => void;
   onEnded?: () => void;
   /** Fired when the native surface has painted a frame (onReadyForDisplay). The
    *  story viewer uses this to hide its clip-start poster deterministically. */
@@ -116,6 +118,7 @@ const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(function Med
     onProgress,
     onLoaded,
     onNaturalAspect,
+    onNaturalSize,
     onEnded,
     onReadyForDisplay,
     seekTo,
@@ -229,9 +232,10 @@ const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(function Med
       if (ns && ns.width > 0 && ns.height > 0) {
         setNaturalAspect(ns.width / ns.height);
         onNaturalAspect?.(ns.width / ns.height);
+        onNaturalSize?.({ width: ns.width, height: ns.height });
       }
     },
-    [onLoaded, onNaturalAspect],
+    [onLoaded, onNaturalAspect, onNaturalSize],
   );
 
   const handleProgress = useCallback(

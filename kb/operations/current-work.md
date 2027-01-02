@@ -87,3 +87,10 @@ switched-off row. Tested on LT1. **Next:** apply to production, merge (pull requ
 It is web only, so it waits for no app release.
 
 How: [environments.md](../standards/environments.md). Tell App Review about any feature that ships switched off.
+
+## 4. Landscape video in the full-screen player
+
+Shows a landscape video at full width, above the song name, and saves each video's size at upload (app and web).
+`20270104000000_tracks_video_size.sql` adds two empty-allowed columns. Older videos have no saved size, so the player reads
+it when they load. Sponsor ads need the same two values once their files can be uploaded. **Next:** try it on a phone,
+apply to LT1 then production, merge, and ship in the next app release.

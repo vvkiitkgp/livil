@@ -363,6 +363,14 @@ describe('publishStagedTrack', () => {
       expect(mockDb.deletedTracks).toEqual([]);
     });
 
+    it("saves the video's size, apart from the post itself", async () => {
+      await publishStagedTrack(
+        stagedVideo, { ...videoInput, videoSize: { width: 1920, height: 1080 } }, undefined, jest.fn(),
+      );
+      // Its own update: a database without the columns must not fail the post's.
+      expect(mockDb.updates).toContainEqual({ video_width: 1920, video_height: 1080 });
+    });
+
     it('works without the optional cover', async () => {
       await publishStagedTrack(stagedVideo, { ...videoInput, cover: undefined }, undefined, jest.fn());
 

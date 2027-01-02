@@ -14,6 +14,7 @@ import {
   type ReadyToPostGate,
 } from '@shared/services/publishTrack';
 import type { TrackMediaKind } from '@shared/services/media';
+import { cleanVideoSize } from '@shared/services/videoSize';
 import { backfillWaveformPeaks } from '@shared/services/waveformStore';
 import { TERMS_VERSION } from '@shared/constants/terms';
 import { trackLengthError } from '@shared/constants/media';
@@ -83,11 +84,6 @@ export function readMediaMeta(file: File): Promise<MediaMeta> {
   });
 }
 
-/** Duration alone, for callers that do not care about frame size. */
-export function readDuration(file: File): Promise<number | null> {
-  return readMediaMeta(file).then(m => m.duration);
-}
-
 export type PublishHandle = {
   result: Promise<PublishTrackResult>;
   abort: () => void;
@@ -117,7 +113,7 @@ export function startPublish(
   const inFlight: Array<{ abort: () => void }> = [];
 
   const result = (async () => {
-    const durationSeconds = await readDuration(picked.media);
+    const { duration: durationSeconds, width, height } = await readMediaMeta(picked.media);
     // Too short or too long (15 min cap, ADR-0033). An unknown duration — the browser
     // couldn't probe it — is let through; see readMediaMeta.
     const lengthError = trackLengthError(durationSeconds);
@@ -136,6 +132,7 @@ export function startPublish(
         title: picked.title,
         description: picked.description,
         durationSeconds,
+        videoSize: cleanVideoSize(width, height),
         uploaderRole: picked.uploaderRole,
         collaborators: picked.collaborators,
         tags: picked.tags,

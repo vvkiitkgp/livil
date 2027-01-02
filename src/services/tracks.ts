@@ -18,6 +18,7 @@ import {
   type ScanResult,
 } from '../../shared/services/copyrightScan';
 import { recordUploadConsent } from '../../shared/services/uploadConsent';
+import { saveVideoSize, type VideoSize } from '../../shared/services/videoSize';
 import { TERMS_VERSION } from '../constants/termsContent';
 import { APP_VERSION_NAME } from '../constants/appVersion';
 import { analyzeWaveformPeaks, WAVEFORM_VERSION, type WaveformData } from './waveform';
@@ -75,6 +76,9 @@ export type CreateTrackInput =
        *  preview. Validated client-side; the column is nullable so legacy rows
        *  remain readable. */
       thumbnail: PickedFile;
+      /** The picture's size from the upload preview's onLoad, so the player knows its shape
+       *  before it loads. Omit/null when unknown (the player reads it from the video). */
+      videoSize?: VideoSize | null;
       collaborators: PendingCollaborator[];
       /** Tags. Normalized on the way in by `shared/constants/tags.ts` — see the insert. */
       tags?: string[];
@@ -805,6 +809,9 @@ async function finishTrack({
     const { error: labelError } = await supabase.from('tracks').update({ made_with_livil: true }).eq('id', trackId);
     if (labelError) console.log('[LIVIL][upload] made_with_livil not set', labelError.message);
   }
+
+  // Same terms: on its own and best-effort (migration 20270104000000).
+  if (input.mode === 'video') { await saveVideoSize(supabase, trackId, input.videoSize); }
 
   // ── Copyright scan ───────────────────────────────────────────────────────
   //
