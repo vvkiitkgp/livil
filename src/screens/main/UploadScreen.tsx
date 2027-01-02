@@ -20,6 +20,7 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { pick, keepLocalCopy, types, errorCodes, isErrorWithCode } from '@react-native-documents/picker';
 
+import { isLandscape } from '../../utils/videoFrame';
 import MediaPlayer, { type MediaPlayerHandle, type MediaShape } from '../../components/MediaPlayer';
 import WaveformScrubber, { SCRUBBER_LABEL_PULL } from '../../components/WaveformScrubber';
 import { usePlayback } from '../../contexts/PlaybackContext';
@@ -63,6 +64,7 @@ import {
 } from '../../../shared/services/copyrightScan';
 import { addTrackToAlbum } from '../../services/albums';
 import { MAX_UPLOAD_BYTES, tooLargeMessage } from '../../services/uploads';
+import { notReadyMessage, photoPicker } from '../../native/photoPicker';
 import { useIsOffline } from '../../services/network';
 import { autoRetryDelay, interruptionCopy, isUploadNetworkError } from '../../utils/uploadRecovery';
 import { MIN_TRACK_SECONDS, tooShortMessage } from '../../../shared/constants/media';
@@ -328,6 +330,10 @@ export default function UploadScreen() {
   // seconds — so we can persist duration_seconds at upload (feed/profile cards
   // read it to show the track length before the post is ever played).
   const [previewDurationSec, setPreviewDurationSec] = useState<number | null>(null);
+  // The picked video's size, from the same onLoad. Saved with the post so the full-screen
+  // player knows its shape before it loads.
+  const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
+  const landscapeVideo = videoSize != null && isLandscape(videoSize.width / videoSize.height);
   const [previewPositionSec, setPreviewPositionSec] = useState(0);
   const previewRef = useRef<MediaPlayerHandle>(null);
   // True for the length of a scrub swipe. While it is set the FINGER owns the
@@ -422,6 +428,7 @@ export default function UploadScreen() {
   useEffect(() => {
     setPreviewPaused(true);
     setPreviewDurationSec(null);
+    setVideoSize(null);
     setPreviewPositionSec(0);
   }, [mode, previewMediaUri]);
 
@@ -466,13 +473,16 @@ export default function UploadScreen() {
       if (pickingRef.current) {return;}
       pickingRef.current = true;
       setPickingKind(slot.kind);
+      setError('');
       // Safety valve. If the OS drops the request without ever answering, the spinner must
       // not spin forever. Once the picker is actually open it covers this screen, so
-      // re-enabling the button behind it is invisible and harmless.
+      // re-enabling the button behind it is invisible and harmless. Apple's picker always
+      // answers (it gives up on a stalled item itself), so there it only backs up the cropper:
+      // 10 s would stop the spinner while a photo is still arriving from iCloud.
       const release = setTimeout(() => {
         pickingRef.current = false;
         setPickingKind(null);
-      }, 10_000);
+      }, slot.kind !== 'audio' && photoPicker.available ? 60_000 : 10_000);
       try {
         // Only audio comes from the Files app. A video, its thumbnail and cover art come from
         // the photo gallery — that is where they live on a phone — and pictures are cropped
@@ -540,7 +550,7 @@ export default function UploadScreen() {
         // The picker's own messages are written for developers ("previous promise did not
         // settle…"), so they are logged, not shown.
         console.log('[LIVIL][picker] pick failed', err);
-        setError(pickErrorMessage(err));
+        setError(notReadyMessage(err, slot.kind === 'video' ? 'video' : 'photo') ?? pickErrorMessage(err));
       } finally {
         clearTimeout(release);
         pickingRef.current = false;
@@ -1029,6 +1039,7 @@ export default function UploadScreen() {
             video: video!,
             cover: cover ?? undefined,
             thumbnail: thumbnail!,
+            videoSize,
             uploaderRoles,
             collaborators,
             tags,
@@ -1112,7 +1123,7 @@ export default function UploadScreen() {
       setPendingMatch(null);
       setSubmitting(false);
     }
-  }, [missing, previewDurationSec, mode, title, description, audio, cover, uploaderRoles, collaborators, tags, grantedStreaming, askAboutMatch, video, thumbnail, selectedAlbum, studio, studioFile, openedDraftId, owner]);
+  }, [missing, previewDurationSec, videoSize, mode, title, description, audio, cover, uploaderRoles, collaborators, tags, grantedStreaming, askAboutMatch, video, thumbnail, selectedAlbum, studio, studioFile, openedDraftId, owner]);
 
   // Post's one automatic retry. Through a ref, so the timer always runs the current form.
   // Only on the Preview page, where its progress is shown — never behind the steps.
@@ -1155,7 +1166,13 @@ export default function UploadScreen() {
       <View style={styles.fileRow}>
         <View style={styles.fileText}>
           <Text style={styles.fileLabel}>{slot.label}</Text>
-          {file ? (
+          {/* Behind the picker while it is open. Once it closes, iOS may still be fetching the
+              item (iCloud, processing), which can take many seconds: say so. */}
+          {pickingKind === slot.kind && slot.kind !== 'audio' ? (
+            <Text style={styles.fileDescription}>
+              {slot.kind === 'video' ? 'Preparing your video…' : 'Preparing your photo…'}
+            </Text>
+          ) : file ? (
             <Text style={styles.fileFilename} numberOfLines={1}>
               {file.name ?? 'Selected file'}
               {/* The song or video's length (m:ss) once the player has read it. */}
@@ -1297,6 +1314,7 @@ export default function UploadScreen() {
         onTogglePaused={() => setPreviewPaused(p => !p)}
         onProgress={handlePreviewProgress}
         onLoaded={setPreviewDurationSec}
+        onNaturalSize={setVideoSize}
         onEnded={handlePreviewEnded}
         visible
         pauseWhenOffScreen={false}
@@ -1721,9 +1739,9 @@ export default function UploadScreen() {
         onOpen={() => setPreviewPaused(p => !p)}
       />
       {mode === 'video' && previewMedia ? (
-        // Videos only: what full screen does to the picture. The player fills the screen
-        // with the video and crops the edges, and listeners tap and pinch to zoom out to
-        // the whole frame — worth seeing before posting. A song's full screen is just its
+        // Videos only: what full screen does to the picture. A tall video fills the screen
+        // with its edges cropped and a landscape one shows its full width, and listeners tap
+        // and pinch to go between the two — worth seeing before posting. A song's full screen is just its
         // cover, which the card above already shows.
         <View style={styles.fsSection}>
           <Text style={styles.fsTitle}>How it looks in full screen</Text>
@@ -1737,6 +1755,7 @@ export default function UploadScreen() {
             onTogglePaused={() => setPreviewPaused(p => !p)}
             onProgress={handlePreviewProgress}
             onLoaded={s => setPreviewDurationSec(prev => prev ?? s)}
+            onNaturalSize={setVideoSize}
             onEnded={handlePreviewEnded}
             onPinchingChange={setPinching}
             playerRef={previewRef}
@@ -1744,9 +1763,11 @@ export default function UploadScreen() {
           {/* Icons beside the text, never inside it — they are SVGs (CLAUDE.md). */}
           <View style={styles.fsCaptionRow}>
             <Icon name="handTap" size={16} color={COLORS.purpleLight} />
-            <Icon name="zoomOut" size={16} color={COLORS.purpleLight} />
+            <Icon name={landscapeVideo ? 'zoomIn' : 'zoomOut'} size={16} color={COLORS.purpleLight} />
             <Text style={styles.fsCaption}>
-              Listeners can tap and pinch to zoom out and see the whole video.
+              {landscapeVideo
+                ? 'Listeners can tap and pinch to zoom in until it fills the screen.'
+                : 'Listeners can tap and pinch to zoom out and see the whole video.'}
             </Text>
           </View>
         </View>

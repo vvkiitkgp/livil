@@ -88,7 +88,15 @@ It is web only, so it waits for no app release.
 
 How: [environments.md](../standards/environments.md). Tell App Review about any feature that ships switched off.
 
-## 4. Sponsorships — database built, switched off
+## 4. Landscape video in the full-screen player
+
+Shows a landscape video at full width, above the song name, and saves each video's size at upload (app and web).
+`20270104000000_tracks_video_size.sql` adds two empty-allowed columns. Older videos have no saved size, so the player reads
+it when they load. Sponsor ads need the same two values once their files can be uploaded. Checked on an
+iPhone, and applied to LT1 and production on 2027-01-02. **Next:** merge (pull request 381), and ship in the next app
+release.
+
+## 5. Sponsorships — database built, switched off
 
 Sponsors book ad options on songs, Livil checks the ad, the artist answers, and each date is settled after it ends. Why it is
 built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
@@ -103,3 +111,4 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
   (`slot_taken`, `not_found`), never text to show.
 - **On LT1 the job does not run by itself.** Run `select public.sponsorship_tick();` in its SQL editor to settle dates.
 - Tests: `supabase/tests/sponsorships/`. A new function must keep the lock order in ADR-0039, and add itself to the list.
+- Applied to LT1 on 2027-01-02. **Next:** test there, apply to production, then merge (pull request 380).

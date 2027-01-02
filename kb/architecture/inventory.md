@@ -2,7 +2,7 @@
 tier: 1
 owner: principal-client
 consumers: [ALL]
-last_verified: 2027-01-01
+last_verified: 2027-01-02
 verify_every: 9999d
 verified_by: generated
 visibility: public
@@ -16,7 +16,7 @@ related_adrs: []
 > Produced by `npm run kb:generate`. Edits are overwritten on the next run.
 > To change this document, change the generator or the source it reads.
 
-621 TypeScript file(s) under `src/`, 122,351 lines.
+626 TypeScript file(s) under `src/`, 122,708 lines.
 
 ## Size hotspots
 
@@ -26,9 +26,9 @@ reading alone (Constitution P28).
 
 | File | Lines |
 |---|---:|
-| `src/screens/main/ConversationScreen.tsx` | 3253 |
-| `src/screens/main/UploadScreen.tsx` | 2596 |
-| `src/components/FullScreenPlayer.tsx` | 2493 |
+| `src/screens/main/ConversationScreen.tsx` | 3259 |
+| `src/screens/main/UploadScreen.tsx` | 2617 |
+| `src/components/FullScreenPlayer.tsx` | 2536 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
 | `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/components/PostCard.tsx` | 1506 |
@@ -110,12 +110,12 @@ case the call fails silently wherever its result is discarded.
 
 ## Screens
 
-81 file(s), 37,034 lines.
+81 file(s), 37,061 lines.
 
 | File | Lines |
 |---|---:|
-| `src/screens/main/ConversationScreen.tsx` | 3253 |
-| `src/screens/main/UploadScreen.tsx` | 2596 |
+| `src/screens/main/ConversationScreen.tsx` | 3259 |
+| `src/screens/main/UploadScreen.tsx` | 2617 |
 | `src/screens/main/StoryViewerScreen.tsx` | 1671 |
 | `src/screens/main/HomeScreen.tsx` | 1516 |
 | `src/screens/main/UserProfileScreen.tsx` | 1479 |
@@ -198,11 +198,11 @@ case the call fails silently wherever its result is discarded.
 
 ## Components
 
-193 file(s), 37,153 lines.
+193 file(s), 37,217 lines.
 
 | File | Lines |
 |---|---:|
-| `src/components/FullScreenPlayer.tsx` | 2493 |
+| `src/components/FullScreenPlayer.tsx` | 2536 |
 | `src/components/PostCard.tsx` | 1506 |
 | `src/components/CommentsSheet.tsx` | 1180 |
 | `src/components/WaveformScrubber.tsx` | 1158 |
@@ -210,14 +210,14 @@ case the call fails silently wherever its result is discarded.
 | `src/components/GlobalAudioPlayer.tsx` | 741 |
 | `src/components/SheetModal.tsx` | 570 |
 | `src/components/guide/PickThree.tsx` | 518 |
-| `src/components/MediaPlayer.tsx` | 468 |
+| `src/components/MediaPlayer.tsx` | 472 |
 | `src/components/SpotifyPostCard.tsx` | 466 |
 | `src/components/QueueList.tsx` | 425 |
 | `src/components/ChatSongPicker.tsx` | 421 |
 | `src/components/DetailView.tsx` | 411 |
 | `src/components/onboarding/BackstagePass.tsx` | 400 |
 | `src/components/AddUserSheet.tsx` | 392 |
-| `src/components/Icon.tsx` | 374 |
+| `src/components/Icon.tsx` | 376 |
 | `src/components/SharePostSheet.tsx` | 372 |
 | `src/components/CopyrightMatchModal.tsx` | 370 |
 | `src/components/guide/primitives.tsx` | 354 |
@@ -269,6 +269,7 @@ case the call fails silently wherever its result is discarded.
 | `src/components/SettingsProfileCard.tsx` | 189 |
 | `src/components/PlaylistCoverPicker.tsx` | 186 |
 | `src/components/__tests__/ChatSongPicker.test.tsx` | 186 |
+| `src/components/FullScreenFrame.tsx` | 181 |
 | `src/components/__tests__/GlobalAudioPlayer.echo.test.tsx` | 181 |
 | `src/components/__tests__/GlobalAudioPlayer.iosEnd.test.tsx` | 180 |
 | `src/components/ProfileTabBar.tsx` | 179 |
@@ -279,7 +280,6 @@ case the call fails silently wherever its result is discarded.
 | `src/components/__tests__/OnboardingNotice.test.tsx` | 170 |
 | `src/components/guide/__tests__/pickSongs.test.ts` | 170 |
 | `src/components/guide/pickSongs.ts` | 167 |
-| `src/components/FullScreenFrame.tsx` | 166 |
 | `src/components/RemovedContentCard.tsx` | 165 |
 | `src/components/__tests__/ProfileBadges.test.tsx` | 159 |
 | `src/components/ErrorBoundary.tsx` | 154 |
@@ -398,11 +398,11 @@ case the call fails silently wherever its result is discarded.
 
 ## Services
 
-130 file(s), 24,464 lines.
+132 file(s), 24,622 lines.
 
 | File | Lines |
 |---|---:|
-| `src/services/tracks.ts` | 1639 |
+| `src/services/tracks.ts` | 1646 |
 | `src/services/posts.ts` | 1364 |
 | `src/services/pushNotifications.ts` | 988 |
 | `src/services/activity.ts` | 715 |
@@ -412,10 +412,10 @@ case the call fails silently wherever its result is discarded.
 | `src/services/albums.ts` | 523 |
 | `src/services/spotify.ts` | 514 |
 | `src/services/profileService.ts` | 511 |
+| `src/services/uploads.ts` | 486 |
 | `src/services/messages.ts` | 482 |
-| `src/services/uploads.ts` | 462 |
 | `src/services/__tests__/spotify.test.ts` | 433 |
-| `src/services/__tests__/stagedUpload.test.ts` | 408 |
+| `src/services/__tests__/stagedUpload.test.ts` | 416 |
 | `src/services/playlists.ts` | 390 |
 | `src/services/conversations.ts` | 373 |
 | `src/services/jamRooms.ts` | 368 |
@@ -506,6 +506,8 @@ case the call fails silently wherever its result is discarded.
 | `src/services/mutuals.ts` | 66 |
 | `src/services/session.ts` | 66 |
 | `src/services/activeConversation.ts` | 62 |
+| `src/services/__tests__/uploadTooLarge.test.ts` | 60 |
+| `src/services/__tests__/videoSize.test.ts` | 59 |
 | `src/services/__tests__/waveformLosslessGuard.test.ts` | 59 |
 | `src/services/__tests__/chatGifMessage.test.ts` | 57 |
 | `src/services/teamMessages.ts` | 57 |
@@ -609,7 +611,7 @@ case the call fails silently wherever its result is discarded.
 
 ## Utilities
 
-133 file(s), 14,086 lines.
+135 file(s), 14,168 lines.
 
 | File | Lines |
 |---|---:|
@@ -710,6 +712,7 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/mutualsText.ts` | 48 |
 | `src/utils/__tests__/shareLinkGate.test.ts` | 47 |
 | `src/utils/__tests__/commentTime.test.ts` | 46 |
+| `src/utils/__tests__/videoFrame.test.ts` | 46 |
 | `src/utils/serverClock.ts` | 45 |
 | `src/utils/chatGif.ts` | 44 |
 | `src/utils/shareLinkGate.ts` | 44 |
@@ -720,6 +723,7 @@ case the call fails silently wherever its result is discarded.
 | `src/utils/inboxFilter.ts` | 39 |
 | `src/utils/__tests__/peopleRow.test.ts` | 38 |
 | `src/utils/__tests__/friendOrder.test.ts` | 37 |
+| `src/utils/videoFrame.ts` | 36 |
 | `src/utils/__tests__/retryOnce.test.ts` | 35 |
 | `src/utils/realtimeEpoch.ts` | 34 |
 | `src/utils/__tests__/avoidRepeatTop.test.ts` | 31 |

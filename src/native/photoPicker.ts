@@ -30,6 +30,17 @@ type Native = {
 
 const native: Native | undefined = Platform.OS === 'ios' ? NativeModules.LivilPhotoPicker : undefined;
 
+/**
+ * What to say when iOS cannot hand the item over (code E_NOT_READY): it is still in iCloud, or
+ * Photos has not finished processing it, so no app can read it yet. Null for any other error.
+ */
+export function notReadyMessage(err: unknown, what: 'photo' | 'video' = 'photo'): string | null {
+  const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  return code === 'E_NOT_READY'
+    ? `That ${what} isn't ready on your iPhone yet. It may still be downloading from iCloud. Open it in Photos first, or pick another one.`
+    : null;
+}
+
 export const photoPicker = {
   available: !!native,
 

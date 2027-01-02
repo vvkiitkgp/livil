@@ -6,14 +6,16 @@ import { COLORS } from '../theme/colors';
 import { GradientBorder } from './GradientBorder';
 import { Icon } from './Icon';
 import { ViewType } from 'react-native-video';
+import { isLandscape, restOffsetAtScale } from '../utils/videoFrame';
 import MediaPlayer, { type MediaPlayerHandle, type MediaShape } from './MediaPlayer';
 
 /**
  * A phone-shaped window onto how a VIDEO looks in the full-screen player, before it is posted
  * (the upload's Preview page). The frame is at the screen's own proportions, so the crop it
  * shows is the crop full screen makes, and it has the full-screen player's pinch: the video
- * starts full-bleed ("cover"); pinching out goes to the whole frame ("contain"), pinching in
- * back — the same range FullScreenPlayer allows. A tap plays / pauses.
+ * rests as it does there (`src/utils/videoFrame.ts`): a tall one full-bleed ("cover"), a
+ * landscape one whole ("contain") and above the middle. Pinching goes between the two — the
+ * same range FullScreenPlayer allows. A tap plays / pauses.
  *
  * Sound comes from the standalone MediaPlayer (the upload screen's preview player), never
  * the global engine. `onPinchingChange` lets the screen hold its scroll still during a pinch,
@@ -29,6 +31,7 @@ export default function FullScreenFrame({
   onTogglePaused,
   onProgress,
   onLoaded,
+  onNaturalSize,
   onEnded,
   onPinchingChange,
   playerRef,
@@ -42,6 +45,7 @@ export default function FullScreenFrame({
   onTogglePaused: () => void;
   onProgress?: (seconds: number) => void;
   onLoaded?: (seconds: number) => void;
+  onNaturalSize?: (size: { width: number; height: number }) => void;
   onEnded?: () => void;
   onPinchingChange?: (pinching: boolean) => void;
   playerRef?: React.Ref<MediaPlayerHandle>;
@@ -56,11 +60,16 @@ export default function FullScreenFrame({
   }, [onLoaded]);
 
   // The video fitted whole inside the screen at scale 1 ("contain"), and the scale at which
-  // it fills the screen instead ("cover") — full screen's default look.
+  // it fills the screen instead ("cover").
   const wider = aspect != null && aspect > innerW / innerH;
   const containW = aspect ? (wider ? innerW : innerH * aspect) : innerW;
   const containH = aspect ? (wider ? innerW / aspect : innerH) : innerH;
   const coverScale = aspect ? Math.max(innerW / containW, innerH / containH) : 1;
+
+  const landscape = aspect != null && isLandscape(aspect);
+  const restScale = landscape ? 1 : coverScale;
+  // No header or song name in this frame, so no band to fit: just a third of the way down.
+  const restOffset = landscape ? -innerH / 6 : 0;
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -69,8 +78,8 @@ export default function FullScreenFrame({
   // from 1 would flash the letterboxed frame before settling on full-bleed.
   useEffect(() => {
     maxScale.value = coverScale;
-    scale.value = coverScale;
-  }, [coverScale, maxScale, scale]);
+    scale.value = restScale;
+  }, [coverScale, restScale, maxScale, scale]);
 
   const pinch = Gesture.Pinch()
     .onStart(() => {
@@ -83,7 +92,12 @@ export default function FullScreenFrame({
     .onFinalize(() => {
       if (onPinchingChange) { runOnJS(onPinchingChange)(false); }
     });
-  const zoomStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const zoomStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: restOffsetAtScale(restOffset, scale.value, maxScale.value) },
+      { scale: scale.value },
+    ],
+  }), [restOffset]);
 
   return (
     // The video fills the frame up to its rounded outline (`border` is just the outline's
@@ -103,6 +117,7 @@ export default function FullScreenFrame({
               onProgress={onProgress}
               onLoaded={handleLoaded}
               onNaturalAspect={setAspect}
+              onNaturalSize={onNaturalSize}
               onEnded={onEnded}
               visible
               pauseWhenOffScreen={false}

@@ -24,6 +24,7 @@
 import { livil } from '../client';
 import { MAX_TAGS_PER_TRACK, normalizeTags } from '../constants/tags';
 import { recordUploadConsent } from './uploadConsent';
+import { saveVideoSize, type VideoSize } from './videoSize';
 import {
   acknowledgeScan,
   needsAcknowledgement,
@@ -76,6 +77,8 @@ export type PublishTrackInput = {
   title: string;
   description?: string | null;
   durationSeconds?: number | null;
+  /** Video only: the picture's size as shown, so the player knows its shape early. */
+  videoSize?: VideoSize | null;
   assets: PublishAsset[];
   /**
    * What the UPLOADER did on their own track. Required.
@@ -353,6 +356,9 @@ export async function publishTrack(
       .eq('id', trackId);
 
     if (updateError) throw new Error(`Failed to finalize track: ${updateError.message}`);
+
+    // On its own and best-effort: a database without the columns must not cost the post.
+    if (input.mode === 'video') await saveVideoSize(db, trackId, input.videoSize);
 
     /*
      * Copyright scan. Same position as mobile's `createTrack`, deliberately: after the

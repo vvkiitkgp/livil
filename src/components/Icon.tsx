@@ -26,6 +26,7 @@ import {
   Clock,
   Copy,
   ArrowsInSimple,
+  ArrowsOutSimple,
   Bell,
   BellSlash,
   Broadcast,
@@ -147,7 +148,7 @@ export type IconName =
   | 'layoutList' | 'layoutGrid'
   // role icons
   | 'mic' | 'metronome' | 'drum' | 'piano' | 'guitar' | 'faders' | 'pencilLine' | 'note'
-  | 'star' | 'handshake' | 'handTap' | 'zoomOut' | 'wave' | 'ai' | 'seal'
+  | 'star' | 'handshake' | 'handTap' | 'zoomOut' | 'zoomIn' | 'wave' | 'ai' | 'seal'
   // settings
   | 'bell' | 'bellOff' | 'shield' | 'gift' | 'support' | 'instagram'
   | 'warningTriangle' | 'camera' | 'document' | 'broadcast' | 'signOut'
@@ -296,6 +297,7 @@ const REGISTRY: Record<Exclude<IconName, 'drum' | 'compose' | 'layoutList'>, [Ph
   handshake: [Handshake, 'fill'],
   handTap: [HandTap, 'regular'],
   zoomOut: [ArrowsInSimple, 'bold'],
+  zoomIn: [ArrowsOutSimple, 'bold'],
   wave: [HandWaving, 'fill'],
   // A credit the named artist has not answered yet. `regular` — this sits next to a name
   // at 13px, where a filled clock reads as a dot.
