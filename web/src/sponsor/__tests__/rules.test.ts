@@ -235,12 +235,13 @@ describe('files', () => {
 });
 
 describe('company details', () => {
-  it('needs everything but the GST number', () => {
-    expect(Object.keys(companyErrors(cleanCompany(EMPTY_COMPANY)))).toEqual(['company', 'website', 'contact', 'phone']);
+  it('needs everything but the website and GST number', () => {
+    expect(Object.keys(companyErrors(cleanCompany(EMPTY_COMPANY)))).toEqual(['company', 'contact', 'phone']);
     const filled = { company: ' Chai Co ', website: 'chai.example', contact: 'Asha', phone: '+91 98765 43210', gst: ' ab1 ' };
     const clean = cleanCompany(filled);
     expect(clean).toMatchObject({ company: 'Chai Co', website: 'https://chai.example', gst: 'AB1' });
     expect(companyErrors(clean)).toEqual({});
+    expect(companyErrors({ ...clean, website: 'https://nope' })).toHaveProperty('website');
   });
 });
 

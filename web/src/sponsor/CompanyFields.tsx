@@ -38,7 +38,7 @@ export function CompanyFields({
         {...field('company')}
       />
       <TextField
-        label="Website"
+        label="Website (optional)"
         type="url"
         inputMode="url"
         autoComplete="url"

@@ -27,7 +27,7 @@ export const cleanCompany = (f: CompanyForm): CompanyForm => ({
 export function companyErrors(f: CompanyForm): CompanyErrors {
   const errors: CompanyErrors = {};
   if (f.company.length < 2) errors.company = 'Enter your company name.';
-  if (!isLink(f.website)) errors.website = LINK_HINT;
+  if (f.website && !isLink(f.website)) errors.website = LINK_HINT;
   if (!f.contact) errors.contact = 'Enter a name.';
   const digits = f.phone.replace(/\D/g, '').length;
   if (digits < 10 || digits > 15) errors.phone = 'Enter a phone number with at least 10 digits.';
