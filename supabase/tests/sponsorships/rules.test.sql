@@ -133,17 +133,18 @@ select sptest.is('nor can they answer', sptest.try(:'stranger', sptest.answer_sq
 select sptest.is('nor cancel', sptest.try(:'stranger', format('select public.sponsor_cancel_request(%L)', :'r1')), 'not_a_sponsor');
 
 -- The example in the plan: some dates yes, the rest no.
-select sptest.is('accepts two days', sptest.try(:'meera', sptest.answer_sql(:'r1', '{1,2}')), '');
+select sptest.is('accepts two days', sptest.try(:'meera', sptest.answer_sql(:'r1', '{1,3}')), '');
 select sptest.is('the rest is declined', sptest.states(:'r1'), 'accepted:4 declined:2');
 select sptest.is('and its money is back at once', sptest.balance(:brand)::text, '340000');
-select sptest.is('only one answer', sptest.try(:'meera', sptest.answer_sql(:'r1', '{3}')), 'already_answered');
+select sptest.is('only one answer', sptest.try(:'meera', sptest.answer_sql(:'r1', '{2}')), 'already_answered');
 select sptest.is('too late to cancel', sptest.try(:brand, format('select public.sponsor_cancel_request(%L)', :'r1')), 'already_answered');
 select sptest.clean('after answering');
 
 -- ── 6. One place a day, unless the artist has premium ───────────────────────
 select sptest.sponsor('nimbus', 1000000) as nimbus \gset
 select sptest.is('a taken day cannot be booked', sptest.try(:'nimbus', sptest.send_sql(:'nimbus', :'song', '{cover}', '{1}')), 'slot_taken');
-select sptest.is('the sponsor sees which are taken, not by whom', (sptest.try(:'nimbus', format('select public.sponsor_song_dates(%L)', :'song')) ~ 'Mango')::text, 'false');
+select sptest.is('the sponsor sees which are taken', sptest.try(:'nimbus', format($$select public.sponsor_song_dates(%L) -> 'taken' -> 'cover' ->> 0$$, :'song')), (public.sponsorship_today() + 1)::text);
+select sptest.is('… not by whom', (sptest.try(:'nimbus', format('select public.sponsor_song_dates(%L)', :'song')) ~ 'Mango')::text, 'false');
 select sptest.sent_and_approved(:'nimbus', :'song', '{cover}', '{5}') as r2 \gset
 select sptest.sent_and_approved(:brand, :'song', '{cover}', '{5,6}') as r3 \gset
 select sptest.is('first accept', sptest.try(:'meera', sptest.answer_sql(:'r2')), '');
@@ -169,9 +170,11 @@ select sptest.is('the artist never learns of it', sptest.try(:'meera', format('s
 select sptest.is('the sponsor sees why', sptest.try(:'nimbus', format('select public.sponsorship_request(%L) ->> ''reject_reason''', :'c2')), 'The link does not open');
 select sptest.sent_and_approved(:'nimbus', :'song', '{cover}', '{20}') as c3 \gset
 select sptest.is('declined whole', sptest.try(:'meera', format('select public.sponsorship_artist_answer(%L, ''{}'')', :'c3')), '');
-select sptest.sent_and_approved(:'nimbus', :'song', '{cover}', '{1,20}') from (select sptest.price(:'song', 'cover', null), sptest.price(:'song', 'cover', 30000)) x where false;
 select sptest.sent_and_approved(:'nimbus', :'song', '{cover}', '{20,22}') as c4 \gset
 select sptest.age(:'c4', 21);
+select sptest.send(:'nimbus', :'song', '{cover}', '{23}') as c5 \gset
+select sptest.age(:'c5', 24);
+select sptest.is('nor can Livil approve only passed days', sptest.try(sptest.ops(), format('select public.sponsorship_ops_review(%L, true)', :'c5')), 'date_not_open');
 select sptest.is('the passed day cannot be accepted', sptest.try(:'meera', sptest.answer_sql(:'c4')), 'date_not_open');
 select sptest.tick();
 select sptest.is('the passed day expired, the other waits', sptest.states(:'c4'), 'expired:1 pending:1');
@@ -183,9 +186,9 @@ select sptest.is('every paisa came back', sptest.balance(:'nimbus')::text, :'bef
 select sptest.clean('after every kind of end');
 
 -- ── 8. The day passes ───────────────────────────────────────────────────────
-select sptest.age(:'r1', 2);  -- its dates are now yesterday and today
+select sptest.age(:'r1', 3);  -- its dates are now two days ago and today: the job gives a day 15 minutes to settle
 select sptest.tick();
-select sptest.is('yesterday is paid, today is not', sptest.states(:'r1'), 'accepted:2 completed:2 declined:2');
+select sptest.is('the past day is paid, today is not', sptest.states(:'r1'), 'accepted:2 completed:2 declined:2');
 select sptest.is('the artist has one day', sptest.balance(:'meera')::text, '80000');
 select sptest.tick(), sptest.tick();
 select sptest.is('running again pays nothing more', sptest.balance(:'meera')::text, '80000');
@@ -238,15 +241,18 @@ select sptest.is('not on your own money', sptest.try(:'meera', format('select pu
 delete from public.ops_users where user_id = :'meera';
 select sptest.is('Livil decides', sptest.try(sptest.ops(), format('select public.sponsorship_ops_resolve_item(%L, true, ''it ran'')',
   (select id from public.sponsorship_items where request_id = :'lost' and needs_review))), '');
+select sptest.is('and the artist hears', (select count(*)::text from public.sponsorship_notifications where request_id = :'lost' and kind = 'date_completed'), '1');
 select sptest.is('paid', sptest.states(:'lost'), 'completed:1 song_removed:1');
 select sptest.clean('after a lost song');
 
 -- ── 10. Livil steps in ──────────────────────────────────────────────────────
 select sptest.price(:'video', 'pill', 20000);
+select sptest.balance(:'nimbus') as before \gset
 select sptest.sent_and_approved(:'nimbus', :'video', '{pill}', '{3,4}') as s1 \gset
 select sptest.try(:'meera', sptest.answer_sql(:'s1'));
 select sptest.is('stop one day', sptest.try(sptest.ops(), format('select public.sponsorship_ops_stop_ad(%L, ''misleading'', array[%L]::uuid[])', :'s1',
   (select id from public.sponsorship_items where request_id = :'s1' and ad_date = public.sponsorship_today() + 3))), '1');
+select sptest.is('its money went back', sptest.balance(:'nimbus')::text, (:before - 20000)::text);
 select sptest.is('the other still runs', sptest.states(:'s1'), 'accepted:1 stopped:1');
 select sptest.sent_and_approved(:brand, :'video', '{pill}', '{3}') as s2 \gset
 select sptest.is('its place is free again', sptest.try(:'meera', sptest.answer_sql(:'s2')), '');
@@ -266,6 +272,7 @@ select sptest.is('a sponsor can delete the account', sptest.try(:'nimbus', 'sele
 select sptest.is('the artist cannot accept a gone sponsor', sptest.try(:'meera', sptest.answer_sql(:'d2')), 'sponsor_gone');
 select sptest.tick();
 select sptest.is('accepted still runs, waiting is cancelled', sptest.states(:'d1') || ' / ' || sptest.states(:'d2'), 'accepted:1 / cancelled:1');
+select sptest.is('the artist hears the request is gone', (select count(*)::text from public.sponsorship_notifications where request_id = :'d2' and kind = 'request_cancelled'), '1');
 select sptest.is('the person is erased', (select coalesce(contact_name, phone, gst_number, 'erased') from public.sponsor_accounts where user_id = :'nimbus'), 'erased');
 select sptest.is('an old token is refused', sptest.try(:'nimbus', 'select public.sponsor_requests()'), 'not_a_sponsor');
 select sptest.balance(:'meera') as earned \gset

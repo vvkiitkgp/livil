@@ -105,7 +105,7 @@ update public.sponsorship_prices set price_paise = 10000 where track_id = :'song
 -- ── The job ─────────────────────────────────────────────────────────────────
 select sptest.sent_and_approved(:'mango', :'song', '{cover}', '{5}') as a, sptest.sent_and_approved(:'mango', :'song', '{cover}', '{6}') as b \gset
 select sptest.age(:'a', 6), sptest.age(:'b', 7);
-select sptest.is('the job skips a request being cancelled', (sptest.race(:'mango', format(:'cancel', :'a'), null, 'select public.sponsorship_tick()', false, 'authenticated', 'postgres') ~ '"failed": 0.*"mismatches": 0')::text, 'true');
+select sptest.is('the job skips a request being cancelled', (sptest.race(:'mango', format(:'cancel', :'a'), null, 'select public.sponsorship_tick()', false, 'authenticated', 'postgres') ~ '"failed": 0')::text, 'true');
 select sptest.is('… which stays cancelled', sptest.states(:'a') || ' / ' || sptest.states(:'b'), 'cancelled:1 / expired:1');
 select sptest.sent_and_approved(:'mango', :'song', '{cover}', '{5}') as a \gset
 select sptest.age(:'a', 6);
@@ -221,7 +221,7 @@ select sptest.tick();
 select regexp_replace(regexp_replace(act, '[0-9a-f-]{36}', 'id'), '\{.*', '') as act, count(*) from sptest.storm_log group by 1 order by 1;
 \o /dev/null
 select sptest.is('no deadlock and no unexpected error', (select string_agg(distinct act, '; ') from sptest.storm_log
-  where act !~ '^(repost|tick \{.*|stop (ad|song) ?[0-9]*|stop ad not_found|(review|answer|cancel) |send ([0-9a-f-]{36}|slot_taken|song_not_open|not_enough_money)|(review|answer|cancel) (already_answered|already_reviewed|slot_taken|song_not_open))$'), null);
+  where act !~ '^(repost|tick \{"(busy": true|failed": 0, "requests": [0-9]+)\}|stop (ad|song) ?[0-9]*|stop ad not_found|(review|answer|cancel) |send ([0-9a-f-]{36}|slot_taken|song_not_open|not_enough_money)|(review|answer|cancel) (already_answered|already_reviewed|slot_taken|song_not_open))$'), null);
 select sptest.is('it did something', ((select count(*) from sptest.storm_log where act in ('answer ', 'cancel ') or act ~ 'send [0-9a-f]') > 200)::text, 'true');
 select sptest.is('a free artist never has two on one date', (select count(*)::text from (
   select 1 from public.sponsorship_items i join public.sponsorship_requests r on r.id = i.request_id

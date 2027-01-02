@@ -141,7 +141,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
       'items', (select jsonb_agg(jsonb_build_object('id', i.id, 'option', i.option, 'date', i.ad_date, 'price_paise', i.price_paise,
                     'state', i.state, 'needs_review', i.needs_review,
                     -- For a free artist: someone else already has this place.
-                    'taken', p_side = 'artist' and i.state = 'pending' and exists (select 1 from public.sponsorship_items o
+                    'taken', p_side = 'artist' and i.state = 'pending' and not public.sponsorship_has_premium(r.artist_id, 'artist') and exists (select 1 from public.sponsorship_items o
                        where o.track_id = i.track_id and o.option = i.option and o.ad_date = i.ad_date and o.state in ('accepted', 'completed')))
                   order by i.ad_date, i.option) from public.sponsorship_items i where i.request_id = r.id))
     || case when p_side in ('sponsor', 'ops') then jsonb_build_object('reject_reason', r.reject_reason, 'reviewed_at', r.reviewed_at) else '{}' end

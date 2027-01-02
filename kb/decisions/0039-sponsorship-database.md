@@ -77,7 +77,7 @@ including for zero-price items.
 - Each row has a from-account, a to-account and a positive integer amount, so every movement balances by construction. Updates, deletes and truncation are refused. Balances are computed from entries, never stored.
 - Each item has at most one hold and at most one ending (release or credit), by unique index. One internal function inserts entries. It reads the amount from
   the item, and a trigger re-checks the accounts, owner, amount and that the hold came first.
-- A mismatch query compares entries, item states, dates, removals and the item log. It must return no rows, in tests and on every tick.
+- A mismatch query compares entries, item states, dates, removals and the item log. It must return no rows, in tests and in a nightly check.
 - Entries record obligations between parties; the schema is neutral about the payment provider. **Paid bookings are refused by a server setting until payments
   ship.** Functions for money entering or leaving, and correction rows, are not built now; they are additive later.
 
@@ -142,7 +142,7 @@ send; tick against cancel; register against profile creation. A randomised mix, 
 - A refund waits for the next tick. A removal the triggers miss needs the sweep and sometimes a person.
 - The ledger ships before paid bookings, exercised only by tests, and no ad can be shown until J2.
 
-**Decided later, before paid bookings are enabled:** who bears the cost of a stopped paid ad, and how an amount owed to a deleted account is handled. If money
+**Decided later, before paid bookings are enabled:** who bears the cost of a stopped paid ad (until then the money returns to the sponsor), and how an amount owed to a deleted account is handled. If money
 must be held per booking, a payment step is added before review and refunds become asynchronous; items, slots, removals and the log are unaffected.
 
 ## Dissent

@@ -147,4 +147,4 @@ insert into auth.users (id, email) values ('0b500000-0000-0000-0000-000000000001
 insert into public.profiles (id, username, username_set) values ('0b500000-0000-0000-0000-000000000001', 'sp_ops', true);
 insert into public.ops_users (user_id) values ('0b500000-0000-0000-0000-000000000001');
 update public.app_switches set enabled = true where key = 'sponsorships';
-update public.sponsorship_settings set min_people = 2, paid_bookings_enabled = true, stopped_ad_money = 'sponsor';
+update public.sponsorship_settings set min_people = 2, paid_bookings_enabled = true;

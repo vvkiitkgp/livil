@@ -135,6 +135,9 @@ begin
   if r.phase in ('in_review', 'with_artist')
      and not exists (select 1 from public.sponsorship_items x where x.request_id = r.id and x.state = 'pending') then
     update public.sponsorship_requests set phase = 'closed' where id = r.id;
+    if r.phase = 'with_artist' and v_user is null then
+      perform public.sponsorship_notify(r.artist_id, 'request_cancelled', r.id, r.id::text, jsonb_build_object('company', r.company_name, 'song', r.song_title));
+    end if;
   end if;
 
   if v_user is not null and v_expired > 0 then
@@ -164,7 +167,6 @@ declare
   v_id uuid;
   v_settled integer := 0;
   v_failed integer := 0;
-  v_mismatches integer;
 begin
   if not pg_try_advisory_xact_lock(hashtextextended('sponsorship-tick', 0)) then return jsonb_build_object('busy', true); end if;
 
@@ -203,9 +205,17 @@ begin
    where a.scrubbed_at is null and not exists (select 1 from auth.users u where u.id = a.user_id);
   delete from public.sponsorship_notifications n where not exists (select 1 from auth.users u where u.id = n.user_id);
 
-  select count(*) into v_mismatches from public.sponsorship_mismatches();
-  if v_mismatches > 0 then raise warning 'sponsorship_tick: % mismatches, run select * from sponsorship_mismatches()', v_mismatches; end if;
-  return jsonb_build_object('requests', v_settled, 'failed', v_failed, 'mismatches', v_mismatches);
+  return jsonb_build_object('requests', v_settled, 'failed', v_failed);
+end $$;
+
+-- Once a night, apart from the job above, because it reads all history. Fails loudly: the run
+-- shows as failed in cron.job_run_details.
+create or replace function public.sponsorship_nightly_check()
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_found text;
+begin
+  select string_agg(problem || ' ' || ref, '; ') into v_found from (select * from public.sponsorship_mismatches() limit 20) x;
+  if v_found is not null then raise exception 'sponsorship records disagree: %', v_found; end if;
 end $$;
 
 create or replace function public.sponsorship_ops_run_tick()
@@ -221,6 +231,7 @@ begin
     raise exception 'pg_cron is not installed: enable it (Database → Extensions → pg_cron) first';
   end if;
   perform cron.schedule('sponsorship-tick', '*/5 * * * *', 'select public.sponsorship_tick()');
+  perform cron.schedule('sponsorship-nightly-check', '40 21 * * *', 'select public.sponsorship_nightly_check()');
 end $$;
 
 -- ── Grants ──────────────────────────────────────────────────────────────────
@@ -231,6 +242,7 @@ revoke execute on function public.sponsorship_ops_stop_song(uuid, text) from pub
 revoke execute on function public.sponsorship_ops_allow_song(uuid) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_settle_request(uuid) from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_tick() from public, anon, authenticated, service_role;
+revoke execute on function public.sponsorship_nightly_check() from public, anon, authenticated, service_role;
 revoke execute on function public.sponsorship_ops_run_tick() from public, anon, authenticated, service_role;
 
 grant execute on function public.sponsorship_ops_stop_song(uuid, text) to authenticated;

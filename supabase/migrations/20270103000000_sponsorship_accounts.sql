@@ -40,8 +40,6 @@ create table if not exists public.sponsorship_settings (
   min_people             integer check (min_people >= 0),
   -- While false, any request that costs money is refused and no money can be recorded.
   paid_bookings_enabled  boolean not null default false,
-  -- Who gets the money of a paid date that Livil stops.
-  stopped_ad_money       text check (stopped_ad_money in ('sponsor', 'artist')),
   max_days_ahead         integer not null default 90 check (max_days_ahead between 1 and 365),
   max_items_per_request  integer not null default 120 check (max_items_per_request between 1 and 500),
   max_price_paise        bigint not null default 10000000 check (max_price_paise > 0),
@@ -54,9 +52,7 @@ create table if not exists public.sponsorship_settings (
   sponsor_premium_month_paise bigint check (sponsor_premium_month_paise >= 0),
   sponsor_premium_year_paise  bigint check (sponsor_premium_year_paise >= 0),
   artist_premium_month_paise  bigint check (artist_premium_month_paise >= 0),
-  artist_premium_year_paise   bigint check (artist_premium_year_paise >= 0),
-  constraint sponsorship_settings_paid_needs_a_stop_rule
-    check (not paid_bookings_enabled or stopped_ad_money is not null)
+  artist_premium_year_paise   bigint check (artist_premium_year_paise >= 0)
 );
 insert into public.sponsorship_settings (singleton) values (true) on conflict do nothing;
 

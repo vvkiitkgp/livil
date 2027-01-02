@@ -159,6 +159,9 @@ alter table public.sponsorship_track_removals enable row level security;
 alter table public.sponsorship_notifications  enable row level security;
 revoke all on public.sponsorship_requests, public.sponsorship_items, public.sponsorship_item_log, public.sponsorship_money,
   public.sponsorship_track_removals, public.sponsorship_notifications from public, anon, authenticated, service_role;
+-- Supabase can also open the counters behind the id columns.
+revoke all on sequence public.sponsorship_item_log_id_seq, public.sponsorship_money_id_seq,
+  public.sponsorship_track_removals_id_seq, public.sponsorship_notifications_id_seq from public, anon, authenticated, service_role;
 
 -- ── What the tables themselves refuse ───────────────────────────────────────
 create or replace function public.sponsorship_refuse_change()
@@ -255,7 +258,7 @@ begin
     when 'release' then v_from.kind = 'held' and v_to.kind = 'sponsor' and v_to.owner_id = v_item.sponsor_id
                         and v_item.state not in ('pending', 'accepted', 'completed')
     when 'credit' then v_from.kind = 'held' and v_to.kind = 'artist' and v_to.owner_id = v_item.artist_id
-                        and v_item.state in ('completed', 'stopped') end;
+                        and v_item.state = 'completed' end;
   if v_ok is not true then
     raise exception 'wrong wallets or state for %', new.reason;
   end if;
@@ -291,7 +294,6 @@ end $$;
 
 create or replace function public.sponsorship_after_item()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_stop text;
 begin
   if tg_op = 'UPDATE' and new.state = old.state then return null; end if;
   insert into public.sponsorship_item_log (item_id, from_state, to_state, actor, cause)
@@ -301,10 +303,6 @@ begin
     perform public.sponsorship_record_money(new.id, 'hold');
   elsif new.state = 'completed' then
     perform public.sponsorship_record_money(new.id, 'credit');
-  elsif new.state = 'stopped' then
-    select s.stopped_ad_money into v_stop from public.sponsorship_settings s;
-    if v_stop is null and new.price_paise > 0 then raise exception 'stopped_ad_money is not decided'; end if;
-    perform public.sponsorship_record_money(new.id, case when v_stop = 'artist' then 'credit' else 'release' end);
   elsif new.state <> 'accepted' then
     perform public.sponsorship_record_money(new.id, 'release');
   end if;
@@ -516,12 +514,14 @@ begin
     if public.sponsorship_removed_since(r.track_id, r.created_at) or not public.sponsorship_song_live(r.track_id) then
       raise exception 'song_not_open';
     end if;
+    if not exists (select 1 from public.sponsorship_items i where i.request_id = r.id and i.state = 'pending'
+                     and i.ad_date >= public.sponsorship_today()) then raise exception 'date_not_open'; end if;
     if r.preroll_path is not null and not coalesce(p_preroll_checked, false) then raise exception 'check_preroll_length'; end if;
     update public.sponsorship_requests set phase = 'with_artist', approved_at = clock_timestamp(), reviewed_at = clock_timestamp(), reviewed_by = auth.uid() where id = r.id;
     perform public.sponsorship_notify(r.artist_id, 'new_request', r.id, r.id::text, jsonb_build_object('company', r.company_name, 'song', r.song_title));
   else
     if r.phase not in ('in_review', 'with_artist') then raise exception 'already_answered'; end if;
-    if v_reason is null then raise exception 'reason_missing'; end if;
+    if v_reason is null or char_length(v_reason) > 500 then raise exception 'reason_missing'; end if;
     update public.sponsorship_items set state = 'ad_rejected', last_actor = auth.uid(), last_cause = 'Livil rejected the ad'
      where request_id = r.id and state = 'pending';
     update public.sponsorship_requests set phase = 'rejected', reject_reason = v_reason, reviewed_at = clock_timestamp(), reviewed_by = auth.uid()
@@ -599,7 +599,7 @@ begin
 end $$;
 
 -- ── Livil stops an ad that was accepted ─────────────────────────────────────
--- Only dates that are not over. No p_item_ids: all of them.
+-- Only dates that are not over. No p_item_ids: all of them. The money goes back to the sponsor.
 create or replace function public.sponsorship_ops_stop_ad(p_request_id uuid, p_reason text, p_item_ids uuid[] default null)
 returns integer language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -629,18 +629,24 @@ end $$;
 create or replace function public.sponsorship_ops_resolve_item(p_item_id uuid, p_pay_artist boolean, p_reason text)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  v_request uuid;
-  v_artist  uuid;
+  r public.sponsorship_requests;
 begin
   perform public.sponsorship_need_ops();
   if p_pay_artist is null or nullif(btrim(p_reason), '') is null then raise exception 'reason_missing'; end if;
-  select i.request_id into v_request from public.sponsorship_items i where i.id = p_item_id;
-  select r.artist_id into v_artist from public.sponsorship_requests r where r.id = v_request for update;
-  if v_artist = auth.uid() then raise exception 'not_for_yourself' using errcode = '42501'; end if;
+  select * into r from public.sponsorship_requests x
+   where x.id = (select i.request_id from public.sponsorship_items i where i.id = p_item_id) for update;
+  if r.artist_id = auth.uid() then raise exception 'not_for_yourself' using errcode = '42501'; end if;
   update public.sponsorship_items i set needs_review = false, state = case when p_pay_artist then 'completed' else 'song_removed' end,
       last_actor = auth.uid(), last_cause = 'decided by Livil: ' || btrim(p_reason)
    where i.id = p_item_id and i.needs_review and i.state = 'accepted';
   if not found then raise exception 'not_found'; end if;
+  if p_pay_artist then
+    perform public.sponsorship_notify(u.id, 'date_completed', r.id, p_item_id::text, jsonb_build_object('song', r.song_title, 'company', r.company_name,
+      'dates', (select jsonb_agg(i.ad_date) from public.sponsorship_items i where i.id = p_item_id))) from auth.users u where u.id = r.artist_id;
+  else
+    perform public.sponsorship_notify(a.user_id, 'song_removed', r.id, p_item_id::text, jsonb_build_object('song', r.song_title, 'dates', 1))
+       from public.sponsor_accounts a where a.id = r.sponsor_id;
+  end if;
 end $$;
 
 -- ── The cross-check ─────────────────────────────────────────────────────────
@@ -650,7 +656,7 @@ returns table (problem text, ref text) language sql stable security definer set 
   with items as (
     select i.*, r.sponsor_id, r.artist_id, r.created_at as sent_at, public.sponsorship_day_end(i.ad_date) as day_end,
            (select count(*) from public.sponsorship_money m where m.item_id = i.id and m.reason = 'hold') as holds,
-           (select string_agg(m.reason, ',') from public.sponsorship_money m where m.item_id = i.id and m.reason <> 'hold') as ends,
+           (select string_agg(m.reason, ',') from public.sponsorship_money m where m.item_id = i.id and m.reason in ('release', 'credit')) as ends,
            (select l.to_state from public.sponsorship_item_log l where l.item_id = i.id order by l.id desc limit 1) as logged,
            (select l.at from public.sponsorship_item_log l where l.item_id = i.id and l.to_state = 'completed') as completed_at
       from public.sponsorship_items i join public.sponsorship_requests r on r.id = i.request_id)
@@ -659,7 +665,6 @@ returns table (problem text, ref text) language sql stable security definer set 
   select 'money ended wrongly for the state', id::text from items where ends is distinct from
     case when price_paise = 0 or state in ('pending', 'accepted') then null
          when state = 'completed' then 'credit'
-         when state = 'stopped' then coalesce(nullif(ends, ''), 'missing')
          else 'release' end
   union all
   select 'amount is not the price', i.id::text from items i join public.sponsorship_money m on m.item_id = i.id where m.amount_paise <> i.price_paise
