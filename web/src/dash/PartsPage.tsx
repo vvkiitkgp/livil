@@ -2,7 +2,7 @@
  * Development only (`npm run dev` → /studio/_parts): the shared parts that no live page uses
  * yet, in every state, plus the status labels and notes. Not in the production build.
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Calendar } from './Calendar';
 import { today } from './calendarMonth';
 import { NotificationBell, type NotificationItem } from './NotificationBell';
@@ -27,6 +27,7 @@ export function PartsPage() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [items, setItems] = useState(ITEMS);
+  const markRead = useCallback(() => setItems(all => all.map(i => ({ ...i, unread: false }))), []);
   const [choice, setChoice] = useState('a');
 
   return (
@@ -35,8 +36,10 @@ export function PartsPage() {
         <NotificationBell
           items={items}
           unread={items.filter(i => i.unread).length}
+          status="ready"
           allTo="/_parts"
-          onOpen={n => setItems(list => list.map(i => (i.id === n.id ? { ...i, unread: false } : i)))}
+          onShow={markRead}
+          onRetry={() => {}}
         />
       </PageHead>
       <div className="d-two">

@@ -4,10 +4,13 @@ import type { Session } from '@supabase/supabase-js';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from '../dash/Icon';
+import { NotificationBell } from '../dash/NotificationBell';
 import { Popover } from '../dash/Popover';
 import { useDashTheme } from '../dash/theme';
 import { signOut } from '../auth/session';
 import { fetchCreatorProfile, type CreatorProfile } from '../data/creator';
+import { useFeature } from '../data/featureFlags';
+import { useNotifications, type NotificationsState } from '../data/useNotifications';
 
 export type ShellContext = {
   session: Session;
@@ -16,6 +19,8 @@ export type ShellContext = {
   profileFailed: boolean;
   /** Read the profile again, after a failure or after the artist changed it. */
   reloadProfile: () => void;
+  /** Null while the feature is switched off. */
+  notifications: NotificationsState | null;
 };
 
 /** What the shell hands every page inside it. */
@@ -28,6 +33,9 @@ const MENU: { to: string; icon: IconName; label: string; end?: boolean }[] = [
   { to: '/analytics', icon: 'chart', label: 'Analytics' },
   { to: '/profile', icon: 'user', label: 'Profile' },
 ];
+
+/** How many the bell's dropdown shows; "See all" has the rest. */
+const BELL_ROWS = 6;
 
 function MenuLink({ to, icon, label, end }: (typeof MENU)[number]) {
   return (
@@ -48,6 +56,9 @@ export function AppShell({ session }: { session: Session }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { pathname } = useLocation();
+  const bellOn = useFeature('web_notifications');
+  const feed = useNotifications(userId, bellOn);
+  const notifications = bellOn ? feed : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +97,7 @@ export function AppShell({ session }: { session: Session }) {
   }, [drawerOpen]);
 
   const name = profile?.displayName || profile?.username || session.user.email || '';
-  const context: ShellContext = { session, profile, profileFailed, reloadProfile };
+  const context: ShellContext = { session, profile, profileFailed, reloadProfile, notifications };
 
   return (
     <div className="d-shell">
@@ -130,6 +141,16 @@ export function AppShell({ session }: { session: Session }) {
             <Icon name="menu" />
           </button>
           <span className="d-side__gap" />
+          {notifications && (
+            <NotificationBell
+              status={notifications.status}
+              items={notifications.items.slice(0, BELL_ROWS)}
+              unread={notifications.unread}
+              allTo="/notifications"
+              onShow={notifications.markSeen}
+              onRetry={notifications.refresh}
+            />
+          )}
           <Popover
             open={accountOpen}
             onOpenChange={setAccountOpen}
