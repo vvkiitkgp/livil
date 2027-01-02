@@ -210,7 +210,7 @@ export function CoverCropper({
 
           {applyToAll && (
             <Choice
-              label={`Use this cover for all ${applyToAll.count} tracks`}
+              label={`Use this cover for all ${applyToAll.count} songs`}
               hint="Replaces cover art on the others too"
               selected={toAll}
               onSelect={() => setToAll(v => !v)}

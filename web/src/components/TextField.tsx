@@ -18,10 +18,14 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   label: string;
   /** Control rendered inside the field's right edge — the reveal toggle, today. */
   trailing?: ReactNode;
+  /** Help under the field. Replaced by `error` while there is one. */
+  hint?: ReactNode;
+  error?: string | null;
 };
 
-export function TextField({ label, className, trailing, ...rest }: Props) {
+export function TextField({ label, className, trailing, hint, error, ...rest }: Props) {
   const id = useId();
+  const helpId = error || hint ? `${id}-help` : undefined;
   return (
     <div className={['field', className].filter(Boolean).join(' ')}>
       <label className="field__label" htmlFor={id}>
@@ -33,10 +37,17 @@ export function TextField({ label, className, trailing, ...rest }: Props) {
           className={['field__input', trailing && 'field__input--trailing']
             .filter(Boolean)
             .join(' ')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={helpId}
           {...rest}
         />
         {trailing && <div className="field__trailing">{trailing}</div>}
       </div>
+      {helpId && (
+        <span id={helpId} className="field__help" data-error={error ? true : undefined}>
+          {error || hint}
+        </span>
+      )}
     </div>
   );
 }

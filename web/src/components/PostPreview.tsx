@@ -1,4 +1,5 @@
 import { formatCount } from '../format';
+import { APP_THEME_STYLE } from '../theme';
 
 /**
  * How this post looks in the mobile feed.
@@ -48,7 +49,7 @@ export function PostPreview({
   const initial = displayName.trim().charAt(0).toUpperCase() || '♪';
 
   return (
-    <div className="phone" aria-label="Preview of this post in the app">
+    <div className="phone" style={APP_THEME_STYLE} aria-label="Preview of this post in the app">
       <div className="phone__screen">
         <div className="pc">
           <header className="pc__head">

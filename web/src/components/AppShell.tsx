@@ -1,144 +1,164 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
-import { Button } from './Button';
+import { Icon, type IconName } from '../dash/Icon';
+import { Popover } from '../dash/Popover';
+import { useDashTheme } from '../dash/theme';
 import { signOut } from '../auth/session';
 import { fetchCreatorProfile, type CreatorProfile } from '../data/creator';
 
-/**
- * The persistent chrome: brand mark left, section nav, Upload right, identity menu far right.
- *
- * Upload is the only filled-weight action in the bar because it is the one thing an artist
- * came here to do. Everything else is navigation.
- */
+export type ShellContext = {
+  session: Session;
+  /** Null while loading, and when the load failed: see `profileFailed`. */
+  profile: CreatorProfile | null;
+  profileFailed: boolean;
+  /** Read the profile again, after a failure or after the artist changed it. */
+  reloadProfile: () => void;
+};
+
+/** What the shell hands every page inside it. */
+export const useShell = () => useOutletContext<ShellContext>();
+
+const MENU: { to: string; icon: IconName; label: string; end?: boolean }[] = [
+  { to: '/', icon: 'home', label: 'Home', end: true },
+  { to: '/tracks', icon: 'music', label: 'Songs' },
+  { to: '/upload', icon: 'upload', label: 'Upload' },
+  { to: '/analytics', icon: 'chart', label: 'Analytics' },
+  { to: '/profile', icon: 'user', label: 'Profile' },
+];
+
+function MenuLink({ to, icon, label, end }: (typeof MENU)[number]) {
+  return (
+    <NavLink to={to} end={end} className="d-nav">
+      <Icon name={icon} />
+      {label}
+    </NavLink>
+  );
+}
+
+/** The dashboard frame: menu on the left, account on the top right, the page between them. */
 export function AppShell({ session }: { session: Session }) {
+  useDashTheme();
+  const userId = session.user.id;
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     let cancelled = false;
-    fetchCreatorProfile(session.user.id)
+    setProfileFailed(false);
+    fetchCreatorProfile(userId)
       .then(p => {
-        if (!cancelled) setProfile(p);
+        if (cancelled) return;
+        setProfile(p);
+        setProfileFailed(p === null);
       })
       .catch(() => {
-        /* the shell renders fine without it; the email is the fallback identity */
+        // The shell renders fine without it; the email is the fallback identity.
+        if (!cancelled) setProfileFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [session.user.id]);
+  }, [userId, attempt]);
 
-  // Close on outside click and on Escape — a menu that only closes by re-clicking its
-  // trigger is the kind of thing nobody notices until it traps them.
+  const reloadProfile = useCallback(() => setAttempt(n => n + 1), []);
+
+  // Any navigation closes both menus, and a new page starts at its top.
   useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
+    setAccountOpen(false);
+    setDrawerOpen(false);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') setDrawerOpen(false);
     };
-    document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menuOpen]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   const name = profile?.displayName || profile?.username || session.user.email || '';
+  const context: ShellContext = { session, profile, profileFailed, reloadProfile };
 
   return (
-    <div className="app bg-stage">
-      <header className="topbar">
-        <div className="topbar__inner">
-          <NavLink to="/" className="topbar__brand" aria-label="Livil for Creators">
-            <Logo size={72} />
-            <span className="topbar__sub">for creators</span>
-          </NavLink>
+    <div className="d-shell">
+      <nav
+        id="main-menu"
+        className="d-side"
+        data-open={drawerOpen || undefined}
+        aria-label="Main menu"
+        // The pathname effect misses a tap on the page already open.
+        onClick={e => {
+          if ((e.target as HTMLElement).closest('a')) setDrawerOpen(false);
+        }}
+      >
+        <Link to="/" className="d-brand" aria-label="Livil for creators, home">
+          <span className="d-brand__mark">
+            <Logo size={26} />
+          </span>
+          <span>
+            Livil
+            <small>for creators</small>
+          </span>
+        </Link>
+        {MENU.map(item => (
+          <MenuLink key={item.to} {...item} />
+        ))}
+        <span className="d-side__gap" />
+        <MenuLink to="/contact" icon="mail" label="Message the team" />
+      </nav>
+      {drawerOpen && <div className="d-side__scrim" onClick={() => setDrawerOpen(false)} />}
 
-          <nav className="topbar__nav">
-            <NavLink to="/" end className="navlink">
-              Overview
-            </NavLink>
-            <NavLink to="/tracks" className="navlink">
-              Catalogue
-            </NavLink>
-            <NavLink to="/analytics" className="navlink">
-              Analytics
-            </NavLink>
-          </nav>
-
-          <div className="topbar__right">
-            <Button size="sm" onClick={() => navigate('/upload')}>
-              Upload
-            </Button>
-
-            <div className="menu" ref={menuRef}>
-              <button
-                type="button"
-                className="menu__trigger"
-                onClick={() => setMenuOpen(o => !o)}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                aria-label="Account menu"
-              >
+      <div className="d-main">
+        <header className="d-top">
+          <button
+            type="button"
+            className="d-iconbtn d-burger"
+            aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={drawerOpen}
+            aria-controls="main-menu"
+            onClick={() => setDrawerOpen(o => !o)}
+          >
+            <Icon name="menu" />
+          </button>
+          <span className="d-side__gap" />
+          <Popover
+            open={accountOpen}
+            onOpenChange={setAccountOpen}
+            trigger={props => (
+              <button type="button" className="d-who" aria-label="Account menu" {...props}>
                 <Avatar url={profile?.avatarUrl ?? null} name={name} size={32} />
+                <span className="d-who__name">{name}</span>
               </button>
-
-              {menuOpen && (
-                <div className="menu__panel" role="menu">
-                  <div className="menu__identity">
-                    <span className="menu__name">{name}</span>
-                    {profile?.username && (
-                      <span className="hint">@{profile.username}</span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu__item"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      navigate('/profile');
-                    }}
-                  >
-                    Profile
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu__item"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      navigate('/contact');
-                    }}
-                  >
-                    Message the team
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu__item"
-                    onClick={signOut}
-                  >
-                    Sign out
-                  </button>
-                </div>
-              )}
+            )}
+          >
+            <div className="d-drop__who">
+              <b>{name}</b>
+              {profile?.username && <span>@{profile.username}</span>}
             </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="app__body">
-        <Outlet context={{ session, profile }} />
-      </main>
+            <Link className="d-drop__item" to="/profile" onClick={() => setAccountOpen(false)}>
+              Profile
+            </Link>
+            <Link className="d-drop__item" to="/contact" onClick={() => setAccountOpen(false)}>
+              Message the team
+            </Link>
+            <button type="button" className="d-drop__item" onClick={signOut}>
+              Sign out
+            </button>
+          </Popover>
+        </header>
+        <main className="d-body">
+          <Outlet context={context} />
+        </main>
+      </div>
     </div>
   );
 }

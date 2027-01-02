@@ -43,6 +43,22 @@ export function formatDate(iso: string): string {
   });
 }
 
+/** "28 Dec", with the year only when it is not this one. For table columns. */
+export function formatDay(iso: string, now = new Date()): string {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return '—';
+  return then.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(then.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
+/** "1 song", "1,204 plays". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
 /** Bytes -> "7.4 MB". Em dash for unknown, never "0 B" — a zero here would be a lie. */
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return '—';

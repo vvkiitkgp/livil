@@ -138,3 +138,17 @@ export function signOut(): void {
     /* the local session is cleared regardless */
   });
 }
+
+/**
+ * Whether this browser holds a sign-in, without waiting for the client to check it. Only for
+ * choosing what to paint while it does: the key is supabase-js's default, and a wrong answer
+ * costs one frame of the other background.
+ */
+export function hasStoredSession(): boolean {
+  try {
+    return Object.keys(localStorage).some(key => /^sb-.*-auth-token$/.test(key));
+  } catch {
+    // Storage can be blocked entirely.
+    return false;
+  }
+}

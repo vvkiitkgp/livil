@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import type { Session } from '@supabase/supabase-js';
 import {
   BIO_MAX,
   DISPLAY_NAME_MAX,
@@ -13,9 +11,10 @@ import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { CoverCropper } from '../components/CoverCropper';
 import { uploadAvatar } from '../upload/images';
-import { fetchProfileLinks, type CreatorProfile } from '../data/creator';
-
-type Ctx = { session: Session; profile: CreatorProfile | null };
+import { useShell } from '../components/AppShell';
+import { Icon } from '../dash/Icon';
+import { Card, ErrorState, LoadingRows, Note, PageHead, StatusLabel } from '../dash/parts';
+import { fetchProfileLinks } from '../data/creator';
 
 /**
  * Profile editing.
@@ -30,11 +29,15 @@ type Ctx = { session: Session; profile: CreatorProfile | null };
  * than from form state, so no stray field can reach a column nothing guards.
  */
 export function Profile() {
-  const { session, profile } = useOutletContext<Ctx>();
+  const { session, profile, profileFailed, reloadProfile } = useShell();
 
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [links, setLinks] = useState<string[]>([]);
+  // Apart from `links` because Save writes the whole list: saving before it loaded, or after
+  // the load failed, would delete the artist's real links.
+  const [linksState, setLinksState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -56,17 +59,20 @@ export function Profile() {
   // `links` is not on the shell's projection, so it needs its own read.
   useEffect(() => {
     let cancelled = false;
+    setLinksState('loading');
     fetchProfileLinks(session.user.id)
       .then(l => {
-        if (!cancelled) setLinks(l);
+        if (cancelled) return;
+        setLinks(l);
+        setLinksState('ready');
       })
       .catch(() => {
-        /* an empty list is a safe starting point */
+        if (!cancelled) setLinksState('failed');
       });
     return () => {
       cancelled = true;
     };
-  }, [session.user.id]);
+  }, [session.user.id, attempt]);
 
   const linkErrors = links.map(validateLink);
   const firstLinkError = linkErrors.find(Boolean) ?? null;
@@ -90,6 +96,7 @@ export function Profile() {
       });
       setAvatarUrl(url);
       setSaved(true);
+      reloadProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update your photo.');
     } finally {
@@ -108,6 +115,7 @@ export function Profile() {
         links,
       });
       setSaved(true);
+      reloadProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.');
     } finally {
@@ -115,58 +123,75 @@ export function Profile() {
     }
   }
 
+  const head = <PageHead title="Profile" sub="How you appear in the app." />;
+  // `loaded` first: a refresh after Save that fails must not replace the form.
+  if ((profileFailed && !loaded) || linksState === 'failed') {
+    return (
+      <div className="d-page">
+        {head}
+        <ErrorState
+          what="your profile"
+          onRetry={() => {
+            reloadProfile();
+            setAttempt(n => n + 1);
+          }}
+        />
+      </div>
+    );
+  }
+  if (!loaded || linksState === 'loading') {
+    return (
+      <div className="d-page">
+        {head}
+        <LoadingRows rows={4} />
+      </div>
+    );
+  }
+
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">The guest list</p>
-          <h1 className="display page__title">Profile</h1>
-        </div>
-      </header>
-
-      <section className="panel profile__form">
-        <div className="avatarpick">
-          <Avatar url={avatarUrl} name={displayName || profile?.username || ''} size={72} />
-          <div>
-            <Button
-              variant="secondary"
-              size="sm"
-              busy={uploading}
-              onClick={() => document.getElementById('avatar-input')?.click()}
-            >
-              {avatarUrl ? 'Change photo' : 'Add photo'}
-            </Button>
-            <p className="hint">Square, shown as a circle. Saved as soon as you crop it.</p>
+    <div className="d-page">
+      {head}
+      <Card className="d-narrow">
+        <div className="form">
+          <div className="avatarpick">
+            <Avatar url={avatarUrl} name={displayName || profile?.username || ''} size={72} />
+            <div>
+              <Button
+                variant="secondary"
+                busy={uploading}
+                onClick={() => document.getElementById('avatar-input')?.click()}
+              >
+                {avatarUrl ? 'Change photo' : 'Add photo'}
+              </Button>
+              <p className="hint">Saved as soon as you crop it.</p>
+            </div>
+            <input
+              id="avatar-input"
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (file) setCropping(file);
+                e.target.value = '';
+              }}
+            />
           </div>
-          <input
-            id="avatar-input"
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={e => {
-              const file = e.target.files?.[0];
-              if (file) setCropping(file);
-              e.target.value = '';
-            }}
-          />
-        </div>
 
-        <div>
           <TextField
-            label="Display name"
+            label="Name"
             value={displayName}
             onChange={e => {
               setDisplayName(e.target.value);
               setSaved(false);
             }}
             disabled={saving}
+            hint={`${displayName.trim().length} of ${DISPLAY_NAME_MAX}`}
+            error={
+              overName ? `${displayName.trim().length} of ${DISPLAY_NAME_MAX}, too long` : null
+            }
           />
-          <p className="counter" data-over={overName || undefined}>
-            {displayName.trim().length}/{DISPLAY_NAME_MAX}
-          </p>
-        </div>
 
-        <div>
           <TextField
             label="Bio"
             value={bio}
@@ -176,86 +201,88 @@ export function Profile() {
             }}
             disabled={saving}
             placeholder="One line about you"
+            hint={`${bio.trim().length} of ${BIO_MAX}`}
+            error={overBio ? `${bio.trim().length} of ${BIO_MAX}, too long` : null}
           />
-          <p className="counter" data-over={overBio || undefined}>
-            {bio.trim().length}/{BIO_MAX}
-          </p>
-        </div>
 
-        <div>
-          <p className="field__label">Links</p>
-          {links.map((link, i) => (
-            <div className="linkrow" key={i}>
-              <TextField
-                label=""
-                value={link}
-                placeholder="https://…"
-                disabled={saving}
-                onChange={e => {
-                  const next = [...links];
-                  next[i] = e.target.value;
-                  setLinks(next);
-                  setSaved(false);
-                }}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={saving}
-                aria-label="Remove link"
-                onClick={() => {
-                  setLinks(links.filter((_, j) => j !== i));
-                  setSaved(false);
-                }}
-              >
-                ✕
-              </Button>
-            </div>
-          ))}
-          {links.length < MAX_LINKS && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saving}
-              onClick={() => setLinks([...links, ''])}
-            >
-              + Add link
+          <div className="field">
+            <span className="field__label">Links</span>
+            {links.map((link, i) => (
+              <div className="linkrow" key={i}>
+                <input
+                  type="url"
+                  className="field__input"
+                  aria-label={`Link ${i + 1}`}
+                  aria-invalid={linkErrors[i] ? true : undefined}
+                  aria-describedby={linkErrors[i] ? 'link-error' : undefined}
+                  value={link}
+                  placeholder="https://"
+                  disabled={saving}
+                  onChange={e => {
+                    const next = [...links];
+                    next[i] = e.target.value;
+                    setLinks(next);
+                    setSaved(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="d-iconbtn"
+                  disabled={saving}
+                  aria-label={`Remove link ${i + 1}`}
+                  onClick={() => {
+                    setLinks(links.filter((_, j) => j !== i));
+                    setSaved(false);
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+            {firstLinkError && (
+              <span id="link-error" className="field__help" data-error role="alert">
+                {firstLinkError}
+              </span>
+            )}
+            {links.length < MAX_LINKS && (
+              <div>
+                <Button variant="ghost" disabled={saving} onClick={() => setLinks([...links, ''])}>
+                  <Icon name="plus" size={16} />
+                  Add link
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Permanent, and shown rather than hidden — an unchangeable field the artist can
+              see is honest; one that is simply missing looks like an oversight. */}
+          <div className="field">
+            <span className="field__label">Username</span>
+            <span className="d-row">
+              @{profile?.username ?? '—'}
+              <StatusLabel icon="lock">Permanent</StatusLabel>
+            </span>
+            <span className="field__help">It cannot be changed, here or in the app.</span>
+          </div>
+
+          {error && (
+            <Note tone="bad" role="alert">
+              {error}
+            </Note>
+          )}
+
+          <div className="filerow">
+            <Button disabled={!canSave} busy={saving} onClick={onSave}>
+              Save changes
             </Button>
-          )}
-          {firstLinkError && (
-            <p className="alert" role="alert">
-              {firstLinkError}
-            </p>
-          )}
-        </div>
-
-        {/* Permanent, and shown rather than hidden — an unchangeable field the artist can
-            see is honest; one that is simply missing looks like an oversight. */}
-        <div className="pass__specs">
-          <div className="spec">
-            <span className="spec__label">Username</span>
-            <span className="spec__leader" />
-            <span className="spec__value">@{profile?.username ?? '—'}</span>
+            {saved && !saving && (
+              <span className="hint" role="status">
+                Saved
+              </span>
+            )}
           </div>
         </div>
-        <p className="hint">
-          Your username is permanent — it can&apos;t be changed once claimed, on web or in the
-          app.
-        </p>
-
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="filerow">
-          <Button disabled={!canSave} busy={saving} onClick={onSave}>
-            Save changes
-          </Button>
-          {saved && !saving && <span className="hint">Saved</span>}
-        </div>
-      </section>
+      </Card>
 
       {cropping && (
         <CoverCropper

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '../components/Button';
 import { TextArea } from '../components/TextField';
+import { Card, EmptyState, Note, PageHead } from '../dash/parts';
 import { MESSAGE_MAX, sendTeamMessage } from '../data/teamMessages';
 
 /**
@@ -47,35 +48,25 @@ export function Contact() {
   }
 
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">Backstage door</p>
-          <h1 className="display page__title">Message the team</h1>
-        </div>
-      </header>
+    <div className="d-page">
+      <PageHead title="Message the team" sub="Bugs, ideas, or anything that feels wrong." />
 
-      <section className="panel formcol">
+      <Card className="d-narrow">
         {sent ? (
-          <>
-            <p className="dropzone__title">Sent — thank you.</p>
-            <p className="hint">
-              It goes straight to the founder, not a queue. If it needs a reply you&apos;ll get
-              one by email, at the address on your account.
-            </p>
-            <div className="filerow">
+          <EmptyState
+            icon="check"
+            title="Sent, thank you"
+            action={
               <Button variant="secondary" onClick={() => setSent(false)}>
                 Write another
               </Button>
-            </div>
-          </>
+            }
+          >
+            It goes straight to the founder. If it needs a reply, you get an email at the address
+            on your account.
+          </EmptyState>
         ) : (
-          <form onSubmit={onSubmit}>
-            <p className="hint">
-              Bugs, things that feel wrong, features you wish existed, or what nearly made you
-              give up. Livil is built by one person and read by the same person.
-            </p>
-
+          <form className="form" onSubmit={onSubmit}>
             <TextArea
               label="Your message"
               rows={9}
@@ -85,25 +76,24 @@ export function Contact() {
               value={body}
               onChange={e => setBody(e.target.value)}
             />
-
-            <p className="counter" data-over={tooLong || undefined}>
-              {trimmed.length} / {MESSAGE_MAX}
-            </p>
+            <span className="field__help" data-error={tooLong || undefined}>
+              {trimmed.length.toLocaleString()} of {MESSAGE_MAX.toLocaleString()}
+            </span>
 
             {error && (
-              <p className="alert" role="alert">
+              <Note tone="bad" role="alert">
                 {error}
-              </p>
+              </Note>
             )}
 
             <div className="filerow">
-              <Button type="submit" size="lg" disabled={!canSend} busy={busy}>
+              <Button type="submit" disabled={!canSend} busy={busy}>
                 Send
               </Button>
             </div>
           </form>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

@@ -52,7 +52,7 @@ export async function fetchPlaysByDay({ window, excludeSelf }: Args): Promise<Da
     p_tz: localTimeZone(),
     p_exclude_self: excludeSelf,
   });
-  if (error || !data) return [];
+  if (error) throw new Error(error.message);
   return (data as { day: string; plays: number; listeners: number }[]).map(r => ({
     day: r.day,
     plays: r.plays,
@@ -67,22 +67,25 @@ export async function fetchPlaysByHour({ window, excludeSelf }: Args): Promise<H
     p_tz: localTimeZone(),
     p_exclude_self: excludeSelf,
   });
-  if (error || !data) return [];
+  if (error) throw new Error(error.message);
   return (data as { hour: number; plays: number }[]).map(r => ({
     hour: r.hour,
     plays: r.plays,
   }));
 }
 
+/** The most songs `fetchTopTracks` returns: a full list means "this many or more". */
+export const TOP_TRACKS_MAX = 10;
+
 export async function fetchTopTracks({ window, excludeSelf }: Args): Promise<TopTrack[]> {
   const { data, error } = await supabase.rpc('creator_top_tracks', {
     p_from: window.from,
     p_to: window.to,
-    p_limit: 10,
+    p_limit: TOP_TRACKS_MAX,
     p_tz: localTimeZone(),
     p_exclude_self: excludeSelf,
   });
-  if (error || !data) return [];
+  if (error) throw new Error(error.message);
   return (
     data as {
       post_id: string;

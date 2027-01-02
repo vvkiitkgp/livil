@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import type { Session } from '@supabase/supabase-js';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   updateTrackImage,
   updateTrackLyrics,
   updateTrackMetadata,
 } from '@shared/services/editTrack';
+import { useShell } from '../components/AppShell';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -17,19 +17,38 @@ import { PostPreview } from '../components/PostPreview';
 import {
   fetchPostDetail,
   unpublishPost,
-  type CreatorProfile,
   type PostDetail,
 } from '../data/creator';
 import {
   bitrateKbps,
   formatBitrate,
   formatBytes,
-  formatCount,
-  formatDate,
+  formatDay,
   formatDuration,
 } from '../format';
+import {
+  ButtonLink,
+  Card,
+  EmptyState,
+  ErrorState,
+  Facts,
+  LoadingRows,
+  Note,
+  PageHead,
+  StatCards,
+} from '../dash/parts';
 
-type Ctx = { session: Session; profile: CreatorProfile | null };
+type PostState = PostDetail | null | 'missing' | 'failed';
+const isLoaded = (post: PostState): post is PostDetail =>
+  post !== null && typeof post === 'object';
+
+/** Apply a change to whatever is loaded now: two saves can overlap. */
+const patched =
+  (change: Partial<PostDetail>) =>
+  (current: PostState): PostState =>
+    isLoaded(current) ? { ...current, ...change } : current;
+
+const BACK = { to: '/tracks', label: 'Songs' };
 
 /**
  * One post: how it looks, how it did, and the two things worth changing after publishing.
@@ -40,10 +59,11 @@ type Ctx = { session: Session; profile: CreatorProfile | null };
  */
 export function TrackDetail() {
   const { postId } = useParams<{ postId: string }>();
-  const { session, profile } = useOutletContext<Ctx>();
+  const { session, profile } = useShell();
   const navigate = useNavigate();
 
-  const [post, setPost] = useState<PostDetail | null | 'missing'>(null);
+  const [post, setPost] = useState<PostState>(null);
+  const [attempt, setAttempt] = useState(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -59,6 +79,7 @@ export function TrackDetail() {
   useEffect(() => {
     if (!postId) return;
     let cancelled = false;
+    setPost(null);
     fetchPostDetail(postId, session.user.id)
       .then(p => {
         if (cancelled) return;
@@ -74,29 +95,44 @@ export function TrackDetail() {
         setTags(p.tags);
       })
       .catch(() => {
-        if (!cancelled) setPost('missing');
+        if (!cancelled) setPost('failed');
       });
     return () => {
       cancelled = true;
     };
-  }, [postId, session.user.id]);
+  }, [postId, session.user.id, attempt]);
 
   if (post === 'missing') {
     return (
-      <div className="page fade-up">
-        <div className="empty panel">
-          <p className="empty__title">Track not found</p>
-          <p className="hint">It may have been unpublished.</p>
-          <Button onClick={() => navigate('/tracks')}>Back to catalogue</Button>
-        </div>
+      <div className="d-page">
+        <PageHead title="Song not found" back={BACK} />
+        <Card>
+          <EmptyState
+            icon="music"
+            title="This song is not here"
+            action={<ButtonLink to="/tracks">Back to songs</ButtonLink>}
+          >
+            It may have been unpublished.
+          </EmptyState>
+        </Card>
+      </div>
+    );
+  }
+
+  if (post === 'failed') {
+    return (
+      <div className="d-page">
+        <PageHead title="Song" back={BACK} />
+        <ErrorState what="this song" onRetry={() => setAttempt(n => n + 1)} />
       </div>
     );
   }
 
   if (post === null) {
     return (
-      <div className="page fade-up">
-        <div className="skeleton skeleton--rows" />
+      <div className="d-page">
+        <PageHead title="Song" back={BACK} />
+        <LoadingRows />
       </div>
     );
   }
@@ -110,7 +146,7 @@ export function TrackDetail() {
   const canSave = dirty && title.trim() !== '' && !saving;
 
   async function onSave() {
-    if (!postId || post === null || post === 'missing') return;
+    if (!postId || !isLoaded(post)) return;
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -122,8 +158,8 @@ export function TrackDetail() {
         description,
         tags,
       });
-      setPost({ ...post, title: title.trim(), description: description.trim() || null,
-        caption: description.trim() || null, tags });
+      setPost(patched({ title: title.trim(), description: description.trim() || null,
+        caption: description.trim() || null, tags }));
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.');
@@ -133,7 +169,7 @@ export function TrackDetail() {
   }
 
   async function onNewCover(cropped: File) {
-    if (post === null || post === 'missing') return;
+    if (!isLoaded(post)) return;
     setCroppingCover(null);
     setCoverBusy(true);
     setError(null);
@@ -142,7 +178,7 @@ export function TrackDetail() {
       // Persisted immediately rather than waiting for Save: the bytes are already in the
       // bucket, so an unsaved artwork change is an orphaned object the artist cannot see.
       await updateTrackImage(post.trackId, post.mediaKind, url);
-      setPost({ ...post, coverUrl: url });
+      setPost(patched({ coverUrl: url }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update the artwork.');
     } finally {
@@ -151,12 +187,12 @@ export function TrackDetail() {
   }
 
   async function onLyrics(next: { raw: string; format: 'lrc' | 'plain' } | null) {
-    if (post === null || post === 'missing') return;
+    if (!isLoaded(post)) return;
     setLyricsBusy(true);
     setError(null);
     try {
       await updateTrackLyrics(post.trackId, next);
-      setPost({ ...post, lyrics: next?.raw ?? null, lyricsFormat: next?.format ?? null });
+      setPost(patched({ lyrics: next?.raw ?? null, lyricsFormat: next?.format ?? null }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the lyrics.');
     } finally {
@@ -178,141 +214,36 @@ export function TrackDetail() {
   }
 
   const displayName = profile?.displayName || profile?.username || 'You';
+  const video = post.mediaKind === 'video';
 
   return (
-    <div className="page fade-up">
-      <header className="page__head">
-        <div>
-          <p className="kicker">
-            <Link className="linkish" to="/tracks">
-              ← Catalogue
-            </Link>
-          </p>
-          <h1 className="display page__title">{post.title}</h1>
-          <p className="hint">
-            {post.mediaKind} · {formatDuration(post.durationSeconds)} ·{' '}
-            {formatBytes(post.sizeBytes)} ·{' '}
-            {formatBitrate(bitrateKbps(post.sizeBytes, post.durationSeconds))} · published{' '}
-            {formatDate(post.publishedAt)}
-          </p>
-        </div>
-      </header>
+    <div className="d-page">
+      <PageHead
+        title={post.title}
+        sub={`${video ? 'Video' : 'Audio'} · published ${formatDay(post.publishedAt)}`}
+        back={BACK}
+      />
 
-      <div className="detail">
-        {/* ── How it looks ───────────────────────────────────────────── */}
-        <section className="detail__preview">
-          <p className="kicker">In the app</p>
-          <PostPreview
-            displayName={displayName}
-            username={profile?.username ?? ''}
-            avatarUrl={profile?.avatarUrl ?? null}
-            title={title}
-            caption={description || null}
-            coverUrl={post.coverUrl}
-            mediaKind={post.mediaKind}
-            plays={post.plays}
-            likes={post.likes}
-            comments={post.comments}
-            reposts={post.reposts}
-          />
-          <div className="filerow">
-            <Button
-              variant="secondary"
-              size="sm"
-              busy={coverBusy}
-              onClick={() => document.getElementById('cover-input')?.click()}
-            >
-              {post.mediaKind === 'video' ? 'Change thumbnail' : 'Change cover art'}
-            </Button>
-          </div>
-          <input
-            id="cover-input"
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={e => {
-              const file = e.target.files?.[0];
-              if (file) setCroppingCover(file);
-              e.target.value = '';
-            }}
-          />
-          <p className="hint detail__previewnote">
-            Live preview at true phone width — the title and caption clip here exactly as they
-            will in the feed, and new artwork appears above as soon as it saves.
-          </p>
-        </section>
+      <StatCards
+        stats={[
+          { label: 'Plays', value: post.plays },
+          { label: 'Likes', value: post.likes },
+          { label: 'Comments', value: post.comments },
+          { label: 'Reposts', value: post.reposts },
+        ]}
+      />
 
-        {/* ── Numbers, player, edit ──────────────────────────────────── */}
-        <section className="detail__main">
-          <div className="metrics metrics--four">
-            <Stat label="Plays" value={post.plays} strong />
-            <Stat label="Likes" value={post.likes} />
-            <Stat label="Comments" value={post.comments} />
-            <Stat label="Reposts" value={post.reposts} />
-          </div>
+      {/* Above both columns: the cover, the lyrics and Unpublish report here too, and each of
+          them can be far from the Details card. */}
+      {error && (
+        <Note tone="bad" role="alert">
+          {error}
+        </Note>
+      )}
 
-          <div className="panel">
-            <div className="panel__head">
-              <h2 className="panel__title">The file</h2>
-            </div>
-            <div className="pass__specs">
-              <div className="spec">
-                <span className="spec__label">Format</span>
-                <span className="spec__leader" />
-                <span className="spec__value">{post.mediaKind}</span>
-              </div>
-              <div className="spec">
-                <span className="spec__label">Length</span>
-                <span className="spec__leader" />
-                <span className="spec__value">{formatDuration(post.durationSeconds)}</span>
-              </div>
-              <div className="spec">
-                <span className="spec__label">Size</span>
-                <span className="spec__leader" />
-                <span className="spec__value">{formatBytes(post.sizeBytes)}</span>
-              </div>
-              <div className="spec">
-                <span className="spec__label">Bitrate</span>
-                <span className="spec__leader" />
-                <span className="spec__value spec__value--accent">
-                  {formatBitrate(bitrateKbps(post.sizeBytes, post.durationSeconds))}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {post.mediaUrl && (
-            <div className="panel">
-              <div className="panel__head">
-                <h2 className="panel__title">
-                  {post.mediaKind === 'video' ? 'Watch what shipped' : 'Listen to what shipped'}
-                </h2>
-              </div>
-              {/* The PUBLISHED file, not the local one — this answers "did the upload
-                  actually work", which the phone preview structurally cannot.
-                  A <video> for video posts: an <audio> element will happily play an mp4's
-                  soundtrack, which is why this looked fine and was quietly useless — you
-                  could hear the upload but never see it. */}
-              {post.mediaKind === 'video' ? (
-                <video
-                  className="player player--video"
-                  controls
-                  preload="metadata"
-                  poster={post.coverUrl ?? undefined}
-                  src={post.mediaUrl}
-                />
-              ) : (
-                <audio className="player" controls preload="none" src={post.mediaUrl} />
-              )}
-            </div>
-          )}
-
-          <div className="panel">
-            <div className="panel__head">
-              <h2 className="panel__title">Details</h2>
-              {saved && !dirty && <span className="hint">Saved</span>}
-            </div>
-
+      <div className="d-split d-split--preview">
+        <div className="d-stack">
+          <Card title="Details" side={saved && !dirty && <span className="hint">Saved</span>}>
             <div className="form">
               <TextField
                 label="Title"
@@ -334,11 +265,11 @@ export function TrackDetail() {
                 placeholder="What should listeners know about this?"
               />
 
-              {/* Editable after publishing, unlike anything else about how the track is
-                  found. A tag is a discovery key — a typo'd one means the track cannot be
-                  found under the word its artist filed it under, and without this it would
-                  stay that way for good. */}
-              {/* A div, not a label. A label wrapping the field would also wrap each chip's
+              {/* Editable after publishing, unlike anything else about how the song is found:
+                  a typo'd tag means it cannot be found under the word its artist filed it
+                  under, and without this it would stay that way for good.
+
+                  A div, not a label. A label wrapping the field would also wrap each chip's
                   remove button, which makes clicking one ambiguous to assistive tech; the
                   input inside carries its own `aria-label` instead. */}
               <div className="field">
@@ -350,22 +281,16 @@ export function TrackDetail() {
                     setSaved(false);
                   }}
                   disabled={saving}
-                  label="Tags for this track"
-                  placeholder="lofi, latenight — press space or enter"
+                  label="Tags for this song"
+                  placeholder="Type a tag and press Enter"
                 />
-                {/* No seeding here, unlike the upload screen: these are the tags this track
+                {/* No suggestions here, unlike the upload screen: these are the tags this song
                     was published with, and re-adding the moods somebody already pruned would
                     undo the one decision this field exists to record. */}
-                <span className="hint">
-                  Listeners never see these — they feed search and suggestions.
+                <span className="field__help">
+                  Listeners never see tags. They help people find the song.
                 </span>
               </div>
-
-              {error && (
-                <p className="alert" role="alert">
-                  {error}
-                </p>
-              )}
 
               <div className="filerow">
                 <Button disabled={!canSave} busy={saving} onClick={onSave}>
@@ -387,7 +312,28 @@ export function TrackDetail() {
                 )}
               </div>
             </div>
-          </div>
+          </Card>
+
+          {post.mediaUrl && (
+            <Card title={video ? 'Watch the published video' : 'Listen to the published song'}>
+              {/* The PUBLISHED file, not the local one — this answers "did the upload
+                  actually work", which the phone preview structurally cannot.
+                  A <video> for video posts: an <audio> element will happily play an mp4's
+                  soundtrack, which is why this looked fine and was quietly useless — you
+                  could hear the upload but never see it. */}
+              {video ? (
+                <video
+                  className="player player--video"
+                  controls
+                  preload="metadata"
+                  poster={post.coverUrl ?? undefined}
+                  src={post.mediaUrl}
+                />
+              ) : (
+                <audio className="player" controls preload="none" src={post.mediaUrl} />
+              )}
+            </Card>
+          )}
 
           <LyricsPanel
             lyrics={post.lyrics}
@@ -397,21 +343,66 @@ export function TrackDetail() {
             onRemove={() => onLyrics(null)}
           />
 
-          <div className="panel panel--danger">
-            <div className="panel__head">
-              <h2 className="panel__title">Unpublish</h2>
-            </div>
+          <Card title="Unpublish" tone="danger">
             <p className="hint">
-              Removes this post from feeds and your profile. Your uploaded file is kept — this
-              is not deleting the track.
+              Takes this song out of feeds and off your profile. Your file is kept.
             </p>
-            <div className="filerow">
-              <Button variant="destructive" onClick={() => setConfirming(true)}>
-                Unpublish
-              </Button>
-            </div>
-          </div>
-        </section>
+            <Button variant="destructive" onClick={() => setConfirming(true)}>
+              Unpublish
+            </Button>
+          </Card>
+        </div>
+
+        <div className="d-stack">
+          <Card title="In the app">
+            <PostPreview
+              displayName={displayName}
+              username={profile?.username ?? ''}
+              avatarUrl={profile?.avatarUrl ?? null}
+              title={title}
+              caption={description || null}
+              coverUrl={post.coverUrl}
+              mediaKind={post.mediaKind}
+              plays={post.plays}
+              likes={post.likes}
+              comments={post.comments}
+              reposts={post.reposts}
+            />
+            <Button
+              variant="secondary"
+              className="d-wide"
+              busy={coverBusy}
+              onClick={() => document.getElementById('cover-input')?.click()}
+            >
+              {video ? 'Change thumbnail' : 'Change cover art'}
+            </Button>
+            <input
+              id="cover-input"
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (file) setCroppingCover(file);
+                e.target.value = '';
+              }}
+            />
+            <p className="hint">
+              Your title and caption are cut off here exactly where the app cuts them.
+            </p>
+          </Card>
+
+          <Card title="File">
+            <Facts
+              items={[
+                ['Type', video ? 'Video' : 'Audio'],
+                ['Length', formatDuration(post.durationSeconds)],
+                ['Size', formatBytes(post.sizeBytes)],
+                ['Quality', formatBitrate(bitrateKbps(post.sizeBytes, post.durationSeconds))],
+              ]}
+            />
+          </Card>
+        </div>
       </div>
 
       {croppingCover && (
@@ -425,8 +416,8 @@ export function TrackDetail() {
 
       {confirming && (
         <ConfirmDialog
-          title="Unpublish this track?"
-          body="It disappears from feeds and your profile straight away. The uploaded file stays, so you can publish it again later."
+          title="Unpublish this song?"
+          body="It leaves feeds and your profile straight away. Your file is kept."
           confirmLabel="Unpublish"
           destructive
           busy={removing}
@@ -434,17 +425,6 @@ export function TrackDetail() {
           onCancel={() => setConfirming(false)}
         />
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
-  return (
-    <div className="metric">
-      <span className="metric__value" data-strong={strong || undefined}>
-        {formatCount(value)}
-      </span>
-      <span className="metric__label">{label}</span>
     </div>
   );
 }

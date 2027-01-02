@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import type { Session } from '@supabase/supabase-js';
-import { Logo } from '../components/Logo';
-import { Button } from '../components/Button';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Avatar } from '../components/Avatar';
+import { useShell } from '../components/AppShell';
 import { StoreBadges } from '../components/StoreBadges';
+import { DataTable } from '../dash/DataTable';
 import {
-  fetchCreatorPosts,
-  fetchCreatorTotals,
-  type CreatorPost,
-  type CreatorProfile,
-  type CreatorTotals,
-} from '../data/creator';
-import { formatCount, formatDate, formatDuration } from '../format';
-
-type Ctx = { session: Session; profile: CreatorProfile | null };
+  ButtonLink,
+  Card,
+  EmptyState,
+  ErrorState,
+  Facts,
+  LoadingRows,
+  Note,
+  PageHead,
+  SongCell,
+  StatCards,
+} from '../dash/parts';
+import { Icon } from '../dash/Icon';
+import { useLoad } from '../dash/useLoad';
+import { fetchCreatorPosts, fetchCreatorTotals, type CreatorPost } from '../data/creator';
+import { formatDay, formatDuration } from '../format';
 
 /**
  * How many tracks the upload screen published on its way here, if it sent us. Route state
@@ -25,227 +31,162 @@ function publishedCount(state: unknown): number {
 }
 
 /**
- * The landing screen.
- *
- * Four true numbers and the recent work, no charts. With a young catalogue a time series is
- * a flat line near zero, and an empty chart says less than a number that is simply correct.
- * Charts arrive when there is something to plot.
- *
- * The identity block is a laminate pass — the same object the onboarding hands you. It is the
- * one place the pass metaphor earns its keep in an ops tool: this is literally the artist's
- * credential.
+ * Home: four true numbers and the latest songs, no charts. With a young catalogue a time
+ * series is a flat line near zero, and an empty chart says less than a correct number.
  */
 export function Overview() {
-  const { session, profile } = useOutletContext<Ctx>();
+  const { session, profile } = useShell();
   const navigate = useNavigate();
-  const [totals, setTotals] = useState<CreatorTotals | null>(null);
-  const [recent, setRecent] = useState<CreatorPost[] | null>(null);
+  const userId = session.user.id;
 
-  // Read once into state, then wiped off the history entry: the banner has to outlive the
+  // Read once into state, then wiped off the history entry: the note has to outlive the
   // wipe, and a refresh an hour later must not re-announce an upload that is long done.
   // Replacing with the same path keeps this component mounted, so the captured count holds.
   const location = useLocation();
-  const [published] = useState(() => publishedCount(location.state));
+  const [published, setPublished] = useState(() => publishedCount(location.state));
   useEffect(() => {
-    if (published > 0) navigate('.', { replace: true, state: null });
-  }, [published, navigate]);
+    if (publishedCount(location.state) > 0) navigate('.', { replace: true, state: null });
+  }, [location.state, navigate]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      fetchCreatorTotals(session.user.id),
-      fetchCreatorPosts(session.user.id, 5),
-    ])
-      .then(([t, r]) => {
-        if (cancelled) return;
-        setTotals(t);
-        setRecent(r);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setTotals({ plays: 0, tracks: 0, likes: 0, reposts: 0 });
-          setRecent([]);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [session.user.id]);
-
-  const name = profile?.displayName || profile?.username || 'Artist';
-  const loading = totals === null || recent === null;
+  const load = useLoad(userId, async () => {
+    const [totals, recent] = await Promise.all([
+      fetchCreatorTotals(userId),
+      fetchCreatorPosts(userId, 5),
+    ]);
+    return { totals, recent };
+  });
+  const totals = load.status === 'ready' ? load.data.totals : null;
 
   return (
-    <div className="page fade-up">
+    <div className="d-page">
+      <PageHead title="Home" sub="How your music is doing on Livil.">
+        <ButtonLink to="/upload" variant="primary" icon="upload">
+          Upload
+        </ButtonLink>
+      </PageHead>
+
       {published > 0 && (
-        <div className="done" role="status">
-          <p className="done__title">
-            {published === 1 ? 'Track published' : `${published} tracks published`}
-          </p>
-          <p className="hint">
-            {published === 1 ? "It's" : "They're"} live in the Livil app now — on your
-            profile and in your followers&apos; feeds. There&apos;s no player here yet, so
-            open the app to hear {published === 1 ? 'it' : 'them'} in place.
-          </p>
-        </div>
+        <Note
+          tone="good"
+          role="status"
+          title={published === 1 ? 'Your song is published' : `${published} songs are published`}
+          action={
+            <button
+              type="button"
+              className="d-iconbtn"
+              aria-label="Dismiss"
+              onClick={() => setPublished(0)}
+            >
+              <Icon name="close" />
+            </button>
+          }
+        >
+          Live in the Livil app now, on your profile and in your followers&apos; feeds.
+        </Note>
       )}
 
-      <section className="overview">
-        {/* ── The pass ───────────────────────────────────────────────── */}
-        <div className="overview__side">
-          <aside className="pass overview__pass">
-            <div className="holo holo-strip" />
-            <div className="pass__punch" />
-            <div className="holo pass__sticker">
-              100%
-              <br />
-              REAL
-            </div>
-
-            <div className="pass__body">
-              <Logo size={104} />
-              <span className="pass__tagline">artist &amp; fan network</span>
-
-              <div className="pass__photo">
-                {profile?.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt="" />
-                ) : (
-                  <div className="pass__photo-empty stripes">[ your face here ]</div>
-                )}
-              </div>
-
-              <div className="pass__specs">
-                <div className="spec">
-                  <span className="spec__label">Name</span>
-                  <span className="spec__leader" />
-                  <span className="spec__value">{name}</span>
-                </div>
-                <div className="spec">
-                  <span className="spec__label">Handle</span>
-                  <span className="spec__leader" />
-                  <span className="spec__value spec__value--accent">
-                    @{profile?.username ?? '—'}
-                  </span>
-                </div>
-                <div className="spec">
-                  <span className="spec__label">Fans</span>
-                  <span className="spec__leader" />
-                  <span className="spec__value spec__value--info">
-                    {formatCount(profile?.followers ?? 0)}
-                  </span>
-                </div>
-                <div className="spec">
-                  <span className="spec__label">Access</span>
-                  <span className="spec__leader" />
-                  <span className="spec__value">All areas</span>
-                </div>
-              </div>
-
-              <div className="barcode" />
-            </div>
-          </aside>
-
-          {/* Hangs off the pass on purpose: the pass is the artist's credential, and this is
-              where that credential is actually spent. A plain store link — the listing is
-              public now, so there is nothing to request and no state to keep. */}
-          <section className="panel getapp">
-            <h2 className="panel__title">Get the app</h2>
-            <p className="hint">
-              The studio is where you publish. The app is where it lands — your profile, your
-              tracks in the feed, people playing and reacting to them.
-            </p>
-            <StoreBadges />
-          </section>
-        </div>
-
-        {/* ── Numbers + recent ───────────────────────────────────────── */}
-        <div className="overview__main">
-          <header className="overview__head">
-            <p className="kicker">Tonight&apos;s numbers</p>
-            <h1 className="display overview__title">
-              {loading ? 'Counting…' : greetingFor(totals!)}
-            </h1>
-          </header>
-
-          <div className="metrics">
-            <Metric label="Plays" value={totals?.plays} />
-            <Metric label="Tracks" value={totals?.tracks} />
-            <Metric label="Likes" value={totals?.likes} />
-            <Metric label="Reposts" value={totals?.reposts} />
-          </div>
-
-          <section className="panel">
-            <div className="panel__head">
-              <h2 className="panel__title">Recent releases</h2>
-              {recent && recent.length > 0 && (
-                <Link className="linkish" to="/tracks">
-                  See all
-                </Link>
+      {load.status === 'error' ? (
+        <ErrorState what="your numbers" onRetry={load.retry} />
+      ) : (
+        <>
+          <StatCards
+            stats={[
+              { label: 'Plays', value: totals?.plays ?? null },
+              { label: 'Songs', value: totals?.tracks ?? null },
+              { label: 'Likes', value: totals?.likes ?? null },
+              { label: 'Reposts', value: totals?.reposts ?? null },
+            ]}
+          />
+          <div className="d-split">
+            <div className="d-stack">
+              {load.status === 'loading' ? (
+                <LoadingRows />
+              ) : load.data.recent.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon="music"
+                    title="No songs yet"
+                    action={
+                      <ButtonLink to="/upload" variant="primary" icon="upload">
+                        Upload your first song
+                      </ButtonLink>
+                    }
+                  >
+                    Upload a song and it shows here with its plays.
+                  </EmptyState>
+                </Card>
+              ) : (
+                <Card
+                  title="Latest songs"
+                  side={
+                    <ButtonLink to="/tracks" variant="ghost">
+                      See all
+                    </ButtonLink>
+                  }
+                >
+                  <LatestSongs posts={load.data.recent} />
+                </Card>
               )}
             </div>
 
-            {loading && <div className="skeleton skeleton--rows" />}
-
-            {!loading && recent!.length === 0 && (
-              <div className="empty">
-                <p className="empty__title">Nothing published yet</p>
+            <div className="d-stack">
+              <Card>
+                <div className="d-who-card">
+                  <Avatar
+                    url={profile?.avatarUrl ?? null}
+                    name={profile?.displayName || profile?.username || ''}
+                    size={56}
+                  />
+                  <div>
+                    <h2>{profile?.displayName || profile?.username || 'Your profile'}</h2>
+                    {profile && <span className="hint">@{profile.username}</span>}
+                  </div>
+                </div>
+                <Facts items={[['Fans', profile ? profile.followers.toLocaleString() : '—']]} />
+                <ButtonLink to="/profile" className="d-wide">
+                  Edit profile
+                </ButtonLink>
+              </Card>
+              {/* A standing pointer, not a prompt: it asks for nothing, so there is nothing
+                  to dismiss. */}
+              <Card title="Get the app">
                 <p className="hint">
-                  Drop a folder of tracks in and they&apos;ll appear here with their play
-                  counts.
+                  You publish here. People listen, like and comment in the app.
                 </p>
-                {/* Router navigation, not `window.location`: the app is served under the
-                    `/studio` basename, so a raw href lands on the marketing apex instead. */}
-                <Button onClick={() => navigate('/upload')}>Upload your first track</Button>
-              </div>
-            )}
-
-            {!loading && recent!.length > 0 && (
-              <ul className="releases">
-                {recent!.map(post => (
-                  <li key={post.postId}>
-                    <Link className="release" to={`/tracks/${post.postId}`}>
-                      <span className="release__art">
-                        {post.coverUrl ? (
-                          <img src={post.coverUrl} alt="" />
-                        ) : (
-                          <span className="stripes release__art-empty" />
-                        )}
-                      </span>
-                      <span className="release__main">
-                        <span className="release__title">{post.title}</span>
-                        <span className="hint">
-                          {post.mediaKind} · {formatDuration(post.durationSeconds)} ·{' '}
-                          {formatDate(post.publishedAt)}
-                        </span>
-                      </span>
-                      <span className="release__plays">
-                        <span className="release__plays-n">{formatCount(post.plays)}</span>
-                        <span className="hint">plays</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      </section>
+                <StoreBadges />
+              </Card>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number | undefined }) {
+function LatestSongs({ posts }: { posts: CreatorPost[] }) {
   return (
-    <div className="metric">
-      <span className="metric__value">{value === undefined ? '—' : formatCount(value)}</span>
-      <span className="metric__label">{label}</span>
-    </div>
+    <DataTable
+      label="Latest songs"
+      rows={posts}
+      rowKey={p => p.postId}
+      rowHref={p => `/tracks/${p.postId}`}
+      columns={[
+        {
+          key: 'title',
+          title: 'Song',
+          cell: p => (
+            <SongCell
+              title={p.title}
+              coverUrl={p.coverUrl}
+              to={`/tracks/${p.postId}`}
+              sub={`${p.mediaKind === 'video' ? 'Video' : 'Audio'} · ${formatDuration(p.durationSeconds)}`}
+            />
+          ),
+        },
+        { key: 'date', title: 'Published', date: true, cell: p => formatDay(p.publishedAt) },
+        { key: 'plays', title: 'Plays', numeric: true, cell: p => p.plays.toLocaleString() },
+        { key: 'likes', title: 'Likes', numeric: true, cell: p => p.likes.toLocaleString() },
+      ]}
+    />
   );
-}
-
-/** A line that reflects the actual state rather than greeting everyone identically. */
-function greetingFor(t: CreatorTotals): string {
-  if (t.tracks === 0) return 'Your stage is empty';
-  if (t.plays === 0) return 'Published. Now the waiting';
-  return `${formatCount(t.plays)} plays and counting`;
 }
