@@ -128,6 +128,46 @@ describe('extractId3Cover', () => {
     expect(Array.from(image!.data)).toEqual(PIXELS);
   });
 
+  describe('encoded tags', () => {
+    /** FF 00 for every FF, as a tagger writes it. */
+    const unsync = (bytes: number[]) => bytes.flatMap(b => (b === 0xff ? [0xff, 0x00] : [b]));
+    // A real JPEG holds FF 00 of its own, which must survive.
+    const jpeg = [...PIXELS, 0xff, 0x00, 0x10, 0xff, 0xd9];
+    const payload = [0, ...latin1('image/jpeg'), 0, 3, 0, ...jpeg];
+    const tagOf = (version: 3 | 4, tagFlags: number, frameFlags: number, size: number, body: number[]) => {
+      const sizeBytes = version === 4 ? syncsafeBytes(size) : uint32Bytes(size);
+      const frame = [...latin1('APIC'), ...sizeBytes, 0, frameFlags, ...body];
+      return Uint8Array.from([
+        ...latin1('ID3'), version, 0, tagFlags, ...syncsafeBytes(frame.length), ...frame,
+      ]);
+    };
+
+    it.each([
+      // How the file that showed the bug was written.
+      ['tag and frame flags, with a decoded length', 0x80, 0x03, [...syncsafeBytes(payload.length), ...unsync(payload)]],
+      ['the tag flag alone', 0x80, 0x00, unsync(payload)],
+      ['the frame flag alone', 0x00, 0x02, unsync(payload)],
+      ['a decoded length and no encoding', 0x00, 0x01, [...syncsafeBytes(payload.length), ...payload]],
+      ['a group byte', 0x00, 0x40, [7, ...payload]],
+    ])('v2.4: %s', (_name, tagFlags, frameFlags, body) => {
+      const image = extractId3Cover(tagOf(4, tagFlags, frameFlags, body.length, body));
+      expect(image!.mime).toBe('image/jpeg');
+      expect(Array.from(image!.data)).toEqual(jpeg);
+    });
+
+    it('v2.3: the whole tag, with sizes that count the decoded bytes', () => {
+      const image = extractId3Cover(tagOf(3, 0x80, 0, payload.length, unsync(payload)));
+      expect(Array.from(image!.data)).toEqual(jpeg);
+    });
+
+    it.each([[3, 0x80], [3, 0x40], [4, 0x08], [4, 0x04]] as const)(
+      'v2.%i: no cover rather than a broken one when compressed or encrypted (%i)',
+      (version, flags) => {
+        expect(extractId3Cover(tagOf(version, 0, flags, payload.length, payload))).toBeNull();
+      },
+    );
+  });
+
   it('returns null when there is no ID3 tag', () => {
     expect(extractId3Cover(Uint8Array.from(latin1('not a tag at all')))).toBeNull();
   });
