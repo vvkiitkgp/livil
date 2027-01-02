@@ -1005,6 +1005,98 @@ a {
   color: var(--purple-light);
 }
 
+/* The browser's own arrow sits against the border and ignores the padding, so we draw it.
+   One grey that reads on both the dark and the light pages. */
+select.field__input,
+.dash select.field__input {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237c7c88' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select.field__input:disabled {
+  cursor: default;
+}
+
+/* The opened list, in browsers that let a page style it (Chrome and Edge 135+). Others keep the
+   system's own menu. It is still a real <select>, so the keyboard and screen readers work. */
+@supports (appearance: base-select) {
+  select.field__input,
+  .dash select.field__input,
+  select.field__input::picker(select) {
+    appearance: base-select;
+  }
+
+  select.field__input {
+    align-items: center;
+  }
+
+  select.field__input::picker-icon {
+    display: none;
+  }
+
+  select.field__input::picker(select) {
+    box-sizing: border-box;
+    /* Never narrower than the field: the browser's own min-width wins over this. */
+    max-width: min(420px, calc(100vw - 24px));
+    max-height: min(320px, 60vh);
+    margin: 4px 0;
+    padding: 4px;
+    overflow-y: auto;
+    color: var(--white);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  }
+
+  select.field__input option {
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  select.field__input option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--purple);
+  }
+
+  select.field__input option:checked {
+    font-weight: 600;
+  }
+
+  select.field__input option:is(:hover, :focus-visible) {
+    background: var(--purple-dim);
+    outline: none;
+  }
+
+  select.field__input option:disabled {
+    color: var(--text-muted);
+    background: none;
+    cursor: default;
+  }
+
+  select.field__input optgroup {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  select.field__input optgroup option {
+    color: var(--white);
+  }
+}
+
 .field__input::placeholder {
   color: var(--text-muted);
 }

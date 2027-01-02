@@ -217,7 +217,7 @@ body.dash {
 }
 
 .dash .field__input:disabled {
-  background: var(--raised);
+  background-color: var(--raised);
   color: var(--text-secondary);
 }
 
