@@ -40,6 +40,8 @@ export function fileExtension(file: Pick<File, 'name' | 'type'>): Extension | nu
 
 const MB = 1024 * 1024;
 const MAX_MB: Record<FileUse, number> = { picture: 5, audio: 25, video: 25 };
+/** A file that is still to be trimmed can be larger than one that is sent. */
+export const MAX_MB_TO_TRIM = 500;
 const WRONG_TYPE: Record<FileUse, string> = {
   picture: 'Choose a JPG, PNG or WebP picture.',
   audio: 'Choose an MP3 or M4A file.',
@@ -47,19 +49,24 @@ const WRONG_TYPE: Record<FileUse, string> = {
 };
 
 /** Words for why this file cannot be used, or null. */
-export function fileProblem(file: Pick<File, 'name' | 'type' | 'size'>, use: FileUse): string | null {
+export function fileProblem(
+  file: Pick<File, 'name' | 'type' | 'size'>,
+  use: FileUse,
+  maxMb = MAX_MB[use],
+): string | null {
   const extension = fileExtension(file);
   if (!extension || !USES[use].includes(extension)) return WRONG_TYPE[use];
   if (file.size === 0) return 'This file is empty.';
-  if (file.size > MAX_MB[use] * MB) return `This file is too large. The limit is ${MAX_MB[use]} MB.`;
+  if (file.size > maxMb * MB) return `This file is too large. The limit is ${maxMb} MB.`;
   return null;
 }
 
-/** An ad before the song is 10 seconds. Encoders add a little, so half a second either way is fine. */
-export function lengthProblem(ms: number): string | null {
-  if (ms >= 9500 && ms <= 10500) return null;
-  return `The ad must be 10 seconds long. This file is ${(ms / 1000).toFixed(1)} seconds.`;
-}
+/**
+ * An ad before the song is 1 to 10 seconds. Encoders add a little, so half a second over is fine.
+ * The database refuses anything outside the same limits.
+ */
+export const isTooShort = (ms: number) => ms < 1000;
+export const needsTrim = (ms: number) => ms > 10500;
 
 /** Opens the file the way a player would. Null when the browser cannot read it. */
 export function mediaLength(file: File, kind: SongKind): Promise<number | null> {

@@ -111,6 +111,9 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
   hides the sign-up page with `SPONSOR_SIGN_UP_OPEN` in `web/src/sponsor/open.ts`. Change it to `true` and deploy.
 - **Plays shown to sponsors include the artist's own plays** (`posts.views_count`). When those stop counting, change the line under
   the songs table in `web/src/sponsor/SongPages.tsx`.
+- **The ad before a song is 1 to 10 seconds, not always 10** (owner, 2027-01-03). The app must use the file's own length:
+  `preroll_ms` is only what the sponsor's browser reported. A longer file is trimmed in the booking form, in the browser
+  (`web/src/sponsor/trim.ts`, library `mediabunny`, pinned).
 - **Checking ads needs an ops account.** LT1 has none after a reset: add one to `public.ops_users` in its SQL editor.
 - **Not built:** a list of ads already checked, a page for dates Livil must decide (`sponsorship_ops_resolve_item`), showing ads in the app, letting listeners load ad files, counting results, adding or withdrawing money.
 - **When an artist was verified:** award dates are closed to clients. `sponsor_artist_verified_on` (`20270105000000`) opens the day of

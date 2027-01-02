@@ -28,7 +28,7 @@ const WORDS: Record<string, string | Record<Side, string>> = {
   paid_off: 'Paid ads are not open yet. Only free ads can be requested for now.',
   not_enough_money: 'There is not enough money in your wallet.',
   bad_picture: 'We could not use that picture. Choose the file again.',
-  bad_preroll: 'We could not use that ad file. It must be about 10 seconds long.',
+  bad_preroll: 'We could not use that ad file. It can be up to 10 seconds long.',
   bad_message: 'Write a message of up to 100 characters, on one line.',
   key_used: 'This request was already sent. Check My requests before sending it again.',
   song_not_open: {
