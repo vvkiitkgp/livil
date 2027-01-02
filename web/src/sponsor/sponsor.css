@@ -220,6 +220,35 @@
   color: var(--text-secondary);
 }
 
+.s-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+
+.s-range > div {
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+/* The one the next click fills in. */
+.s-range > [data-next] {
+  border-color: var(--purple);
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+
+.s-range dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.s-range dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .s-dates {
   display: flex;
   flex-wrap: wrap;

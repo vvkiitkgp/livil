@@ -190,7 +190,23 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
           </Card>
 
           <Card title="2. Choose your dates">
-            <p className="hint">Click one date. For a range, click the last date too.</p>
+            <p className="hint" role="status">
+              {!range
+                ? 'Click the first day of your ad.'
+                : range.start === range.end
+                  ? 'Now click the last day, or keep just this one day.'
+                  : 'To change the dates, click a new start date.'}
+            </p>
+            <dl className="s-range">
+              <div data-next={!range || undefined}>
+                <dt>Start date</dt>
+                <dd>{range ? dayText(range.start) : '--'}</dd>
+              </div>
+              <div data-next={(range && range.start === range.end) || undefined}>
+                <dt>End date</dt>
+                <dd>{range && range.end !== range.start ? dayText(range.end) : '--'}</dd>
+              </div>
+            </dl>
             <Calendar
               month={month}
               onMonthChange={setMonth}
@@ -204,9 +220,7 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
             />
             {range && (
               <div className="s-dates">
-                <span>
-                  Your dates: <b>{picked.size > 0 ? daysText([...picked]) : 'none free'}</b>
-                </span>
+                <b>{picked.size > 0 ? plural(picked.size, 'day') : 'No free days'}</b>
                 <Button variant="ghost" onClick={() => setRange(null)}>
                   Clear dates
                 </Button>
