@@ -21,15 +21,15 @@ export const fetchRequest = (id: string) =>
 export const fetchWallet = (before: number | null = null, limit = 50) =>
   callSponsorship<Wallet>('sponsorship_my_wallet', { p_before: before, p_limit: limit });
 
-/** Newest first. `before` is the last one's `created_at`, for older ones. */
-export const fetchSponsorshipNotifications = (before: string | null = null, limit = 30) =>
+/** Newest first. `before` is the last one's id, for older ones. */
+export const fetchSponsorshipNotifications = (before: number | null = null, limit = 30) =>
   callSponsorship<{ unread: number; items: SponsorshipNotification[] }>('sponsorship_my_notifications', {
     p_before: before,
     p_limit: limit,
   });
 
-/** Marks everything up to and including this moment as read. */
-export const readSponsorshipNotifications = (upTo: string) =>
+/** Marks this one and every older one as read. */
+export const readSponsorshipNotifications = (upTo: number) =>
   callSponsorship<void>('sponsorship_read_notifications', { p_up_to: upTo });
 
 /** A link to an ad picture, logo or clip that works for an hour; the bucket is private. */

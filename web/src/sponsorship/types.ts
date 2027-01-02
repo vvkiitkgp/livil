@@ -86,7 +86,7 @@ export type WalletEntry = {
 export type Wallet = { balance_paise: number; on_hold_paise: number; entries: WalletEntry[] };
 
 export type SponsorshipNotification = {
-  id: string;
+  id: number;
   kind: string;
   request_id: string | null;
   data: {
