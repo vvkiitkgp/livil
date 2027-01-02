@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../dash/Icon';
 import { Logo } from '../components/Logo';
+import { PreviewButton } from './PhonePreview';
 import type { AdOption, SongKind } from '../sponsorship/types';
 
 export type AdLookProps = {
   option: AdOption;
-  song: { title: string; coverUrl: string | null; kind: SongKind };
+  song: { title: string; artist: string; coverUrl: string | null; kind: SongKind };
   company: string;
   /** Addresses the browser can open. Null while there is none to show. */
   picture: string | null;
@@ -24,7 +25,12 @@ const Picture = ({ url, alt }: { url: string | null; alt: string }) =>
 
 /** What listeners will see or hear, before sending and after. */
 export function AdLook(props: AdLookProps) {
-  return <div className="a-preview">{look(props)}</div>;
+  return (
+    <>
+      <div className="a-preview">{look(props)}</div>
+      <PreviewButton {...props} />
+    </>
+  );
 }
 
 function look({ option, song, company, picture, preroll, message }: AdLookProps): ReactNode {

@@ -243,8 +243,9 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
                 {needsPicture && (
                   <FileField
                     label={has('cover') ? 'Image for the rotating cover' : 'Image for the pill'}
-                    hint={has('cover') ? 'A square picture, JPG or PNG' : 'A small logo, JPG or PNG'}
+                    hint={has('cover') ? 'JPG or PNG. You can crop it to a square next.' : 'A small logo, JPG or PNG. You can crop it next.'}
                     use="picture"
+                    round={!has('cover')}
                     file={picture}
                     onPick={setPicture}
                     error={errors.picture}
@@ -301,7 +302,7 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
                     </h3>
                     <AdLook
                       option={o}
-                      song={{ title: song.title, coverUrl: song.cover_art_url, kind: song.media_kind }}
+                      song={{ title: song.title, artist: song.artist_name, coverUrl: song.cover_art_url, kind: song.media_kind }}
                       company={account.company_name}
                       picture={pictureUrl}
                       preroll={prerollUrl}

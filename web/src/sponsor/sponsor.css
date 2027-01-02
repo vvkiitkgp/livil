@@ -399,3 +399,418 @@
     height: auto;
   }
 }
+
+/* ── An ad on a phone ───────────────────────────────────────────────────── */
+
+.a-preview + .btn {
+  margin-top: 10px;
+}
+
+.s-file > img.a-mark {
+  width: 64px;
+  height: 64px;
+}
+
+.p-fit {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+/* Drawn at the app's own size (390 x 844), then scaled as one. */
+.p-phone {
+  zoom: 0.66;
+  position: relative;
+  flex: none;
+  box-sizing: content-box;
+  width: 390px;
+  height: 844px;
+  overflow: hidden;
+  font: 400 15px/1.35 -apple-system, BlinkMacSystemFont, Roboto, 'Segoe UI', sans-serif;
+  color: #fff;
+  background: radial-gradient(circle at 50% 30%, rgba(109, 40, 217, 0.5), transparent 46%) #000;
+  border: 11px solid #17151d;
+  border-radius: 62px;
+  isolation: isolate;
+}
+
+@media (max-height: 820px) {
+  .p-phone {
+    zoom: 0.52;
+  }
+}
+
+@media (max-height: 700px) {
+  .p-phone {
+    zoom: 0.43;
+  }
+}
+
+.p-phone img,
+.p-phone video,
+.p-empty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.p-empty {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  font-size: 20px;
+  text-align: center;
+  color: #a2a7bc;
+  background: #1a1a2e;
+}
+
+.p-clock {
+  position: absolute;
+  z-index: 5;
+  top: 15px;
+  left: 36px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.p-island {
+  position: absolute;
+  z-index: 7;
+  top: 11px;
+  left: 50%;
+  width: 112px;
+  height: 32px;
+  margin-left: -56px;
+  background: #000;
+  border-radius: 20px;
+}
+
+.p-video {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+/* Shown whole. A wide one sits a third of the way down, clear of the song name. */
+.p-video video {
+  object-fit: contain;
+  object-position: 50% 27.5%;
+}
+
+.p-shade {
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75) 45%);
+}
+
+.p-flip {
+  position: absolute;
+  top: 130px;
+  left: 45px;
+  width: 300px;
+  height: 300px;
+  perspective: 1100px;
+}
+
+.p-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* Each side stays about 3 seconds, drifting a little, then flips in 0.7. */
+.p-flip[data-turning] .p-turn {
+  animation: p-turn 6s linear infinite;
+}
+
+@keyframes p-turn {
+  0% { transform: rotateY(0deg); }
+  19% { transform: rotateY(10deg); animation-timing-function: ease-in-out; }
+  31% { transform: rotateY(170deg); }
+  69% { transform: rotateY(190deg); animation-timing-function: ease-in-out; }
+  81% { transform: rotateY(350deg); }
+  100% { transform: rotateY(360deg); }
+}
+
+@keyframes p-swap {
+  0% { transform: rotateY(0deg); }
+  50%, 100% { transform: rotateY(180deg); }
+}
+
+.p-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #1a1a2e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  backface-visibility: hidden;
+}
+
+.p-back {
+  transform: rotateY(180deg);
+}
+
+.p-by {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(10, 10, 15, 0.86);
+}
+
+.p-phone time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #c9b6ff;
+}
+
+.p-chip,
+.p-pill {
+  position: absolute;
+  z-index: 4;
+  top: 97px;
+  right: 20px;
+  max-width: 350px;
+  font-weight: 600;
+  background: rgba(10, 10, 15, 0.78);
+  border-radius: 99px;
+}
+
+.p-chip {
+  padding: 8px 13px;
+  font-size: 14px;
+}
+
+.p-pill {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 4px 4px 4px 15px;
+}
+
+.p-pill > span {
+  min-width: 0;
+}
+
+.p-pill small,
+.p-pill b {
+  display: block;
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p-pill small {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.p-pill b {
+  font-size: 13px;
+}
+
+.p-pill i {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.p-note {
+  position: absolute;
+  z-index: 6;
+  top: 52px;
+  right: 8px;
+  left: 8px;
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 14px;
+  background: #2b2836;
+  border-radius: 24px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  animation: p-drop 0.4s 0.6s ease-out backwards;
+}
+
+@keyframes p-drop {
+  from { transform: translateY(-190px); }
+}
+
+.p-note > span:not(.p-note__logo) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.p-note b,
+.p-note b + span {
+  display: block;
+  line-height: 1.3;
+}
+
+.p-note small {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.p-note__logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #0a0a0f;
+  border-radius: 9px;
+}
+
+.p-info {
+  position: absolute;
+  right: 24px;
+  bottom: 300px;
+  left: 24px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+.p-info b,
+.p-info span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p-info span {
+  font-size: 17px;
+}
+
+.p-info b {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.p-bars {
+  position: absolute;
+  right: 24px;
+  bottom: 220px;
+  left: 24px;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  height: 44px;
+  padding: 6px 14px;
+  border: 1.5px solid rgba(139, 61, 255, 0.55);
+  border-radius: 8px;
+}
+
+.p-bars i {
+  flex: 1;
+  background: #fff;
+  border-radius: 2px;
+}
+
+.p-bars [data-played] {
+  background: #a855f7;
+}
+
+.p-bars [data-ad] {
+  background: #ffe58f;
+}
+
+.p-bars [data-ad][data-played] {
+  background: #d08a00;
+}
+
+.p-play {
+  position: absolute;
+  bottom: 110px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-left: -38px;
+  padding: 0;
+  color: #fff;
+  background: rgba(10, 10, 15, 0.9);
+  border: 3px solid #a855f7;
+  border-radius: 50%;
+}
+
+button.p-play {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-flip[data-turning] .p-turn {
+    animation: p-swap 6s step-end infinite;
+  }
+
+  .p-note {
+    animation: none;
+  }
+}
+
+/* ── The artist of a song ───────────────────────────────────────────────── */
+
+.s-artist,
+.s-artist__who {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.s-artist {
+  flex-wrap: wrap;
+}
+
+.s-artist > :last-child {
+  align-self: center;
+}
+
+.s-artist__who {
+  min-width: 0;
+  color: inherit;
+}
+
+.s-artist__who > span:last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.s-artist__who b {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.d-card .s-artist__bio {
+  max-width: 70ch;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.s-artist__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 36px;
+  margin: 18px 0 0;
+}
+
+.s-artist__facts dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.s-artist__facts dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}

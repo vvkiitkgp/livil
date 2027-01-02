@@ -49,7 +49,7 @@ export function CompanyFields({
       <div className="s-form__full">
         <FileField
           label="Logo (optional)"
-          hint="A square picture, JPG or PNG"
+          hint="JPG or PNG. You can crop it to a square next."
           use="picture"
           file={logo}
           onPick={onLogo}

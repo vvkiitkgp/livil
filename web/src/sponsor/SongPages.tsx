@@ -19,6 +19,7 @@ import { formatDuration } from '../format';
 import { AD_OPTIONS, optionName } from '../sponsorship/options';
 import { AdOptionList, AdOptionName, Price } from '../sponsorship/parts';
 import type { AdOption, SongKind } from '../sponsorship/types';
+import { ArtistCard } from './ArtistCard';
 import { MAX_SONGS, type SponsorSong } from './api';
 import { useSponsor } from './data';
 import { Missing, NotYet, songKind } from './parts';
@@ -211,6 +212,7 @@ export function SongPage() {
       <Card>
         <Player song={s} />
       </Card>
+      <ArtistCard song={s} />
       <div data-tour="stats">
         <StatCards
           stats={[

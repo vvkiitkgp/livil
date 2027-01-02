@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { CoverCropper } from '../components/CoverCropper';
 import { Icon } from '../dash/Icon';
 import { acceptFor, fileProblem, isPicture, type FileUse } from './files';
 
@@ -17,7 +18,10 @@ export function useLocalUrl(file: File | null): string | null {
   return url;
 }
 
-/** Picks one file and says at once if it cannot be used. Nothing is uploaded here. */
+/**
+ * Picks one file and says at once if it cannot be used. Nothing is uploaded here. Pictures are
+ * cropped to a square, which also drops the hidden details a phone saves with a photo.
+ */
 export function FileField({
   label,
   hint,
@@ -27,6 +31,7 @@ export function FileField({
   error,
   check,
   mark,
+  round,
 }: {
   label: ReactNode;
   hint: string;
@@ -38,10 +43,15 @@ export function FileField({
   check?: (file: File) => Promise<string | null>;
   /** Shown before the name when nothing new is picked. */
   mark?: ReactNode;
+  /** The picture is shown as a circle, so the crop shows one too. */
+  round?: boolean;
 }) {
   const id = useId();
   const [problem, setProblem] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  /** The picture as it was picked, so the crop can be changed later. */
+  const [original, setOriginal] = useState<File | null>(null);
+  const [cropping, setCropping] = useState<File | null>(null);
   const url = useLocalUrl(use === 'picture' ? file : null);
   const shown = problem ?? error;
 
@@ -55,7 +65,8 @@ export function FileField({
     if (!wrong && check) wrong = await check(picked);
     setChecking(false);
     setProblem(wrong);
-    onPick(wrong ? null : picked);
+    if (!wrong && use === 'picture') setCropping(picked);
+    else onPick(wrong ? null : picked);
   }
 
   return (
@@ -68,6 +79,11 @@ export function FileField({
         <span className="s-file__name">
           {checking ? 'Checking the file…' : file ? <b>{file.name}</b> : <span className="hint">{hint}</span>}
         </span>
+        {url && original && (
+          <button type="button" className="btn btn--ghost btn--md" onClick={() => setCropping(original)}>
+            Crop
+          </button>
+        )}
         {file && (
           <button type="button" className="btn btn--ghost btn--md" onClick={() => onPick(null)}>
             Remove
@@ -96,6 +112,19 @@ export function FileField({
         <span className="field__help" id={`${id}-help`} data-error role="alert">
           {shown}
         </span>
+      )}
+      {cropping && (
+        <CoverCropper
+          file={cropping}
+          title="Crop to a square"
+          round={round}
+          onCancel={() => setCropping(null)}
+          onDone={cropped => {
+            setOriginal(cropping);
+            setCropping(null);
+            onPick(cropped);
+          }}
+        />
       )}
     </div>
   );

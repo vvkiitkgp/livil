@@ -372,7 +372,7 @@ function YourAd({ request: r }: { request: SponsorshipRequest }) {
             </h3>
             <AdLook
               option={o}
-              song={{ title: r.song_title, coverUrl: r.song_cover_url, kind: r.song_kind }}
+              song={{ title: r.song_title, artist: r.artist_name, coverUrl: r.song_cover_url, kind: r.song_kind }}
               company={r.company_name}
               picture={picture.url}
               preroll={preroll.url}

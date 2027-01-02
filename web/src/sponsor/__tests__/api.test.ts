@@ -5,17 +5,19 @@ const mockSign = jest.fn();
 const mockSignUp = jest.fn();
 const mockVerify = jest.fn();
 const mockUpdate = jest.fn();
+const mockProfile = jest.fn();
 jest.mock('../../supabase', () => ({
-  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), storage: { from: () => ({ upload: mockUpload, download: mockDownload, createSignedUrl: mockSign }) }, auth: {
+  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockProfile }) }) }), storage: { from: () => ({ upload: mockUpload, download: mockDownload, createSignedUrl: mockSign }) }, auth: {
       signUp: (a: unknown) => mockSignUp(a),
       verifyOtp: (a: unknown) => mockVerify(a),
       updateUser: (a: unknown) => mockUpdate(a),
     } },
 }));
 jest.mock('../../basePath', () => ({ studioUrl: (p: string) => `https://site.test/studio${p}`, studioPath: (p: string) => p }));
+jest.mock('../../data/creator', () => ({ fetchCreatorTotals: async () => ({ tracks: 2, plays: 50 }) }));
 jest.mock('../../auth/signIn', () => ({ isTransportFailure: () => false }));
 
-import { fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
+import { fetchSongArtist, fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
 import { adFileUrl } from '../../sponsorship/rpc';
 import { cameToAdvertise, checkEmailCode, choosePassword, needsPassword, sendEmailCode } from '../signIn';
 
@@ -89,4 +91,16 @@ it('shows a picture from a download, so an ad blocker cannot see its address', a
   mockSign.mockResolvedValueOnce({ data: { signedUrl: 'https://x/a.mp3' }, error: null });
   await expect(adFileUrl('me/a.mp3')).resolves.toBe('https://x/a.mp3');
   create.mockRestore();
+});
+
+it('shows the artist with the verified date, and without it on a server that cannot say', async () => {
+  mockProfile.mockResolvedValue({ data: { username: 'riya', display_name: '', followers_count: 7 }, error: null });
+  let date: unknown = { data: '2026-12-12', error: null };
+  mockRpc.mockImplementation(async (name: string) => {
+    if (name === 'badges_for_profiles') return { data: [{ user_id: 'a', badge: 'verified' }], error: null };
+    return name === 'sponsor_artist_verified_on' ? date : { data: 3, error: null };
+  });
+  await expect(fetchSongArtist('a')).resolves.toMatchObject({ name: 'riya', verified: true, verifiedOn: '2026-12-12', fans: 7, friends: 3, plays: 50 });
+  date = { data: null, error: { message: 'Could not find the function' } };
+  await expect(fetchSongArtist('a')).resolves.toMatchObject({ verified: true, verifiedOn: null });
 });

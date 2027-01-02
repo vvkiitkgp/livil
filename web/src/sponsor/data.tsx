@@ -5,21 +5,24 @@ import { indiaToday } from '../sponsorship/days';
 import { fetchWallet, fetchWholeWallet } from '../sponsorship/rpc';
 import type { SponsorshipRequest, Wallet } from '../sponsorship/types';
 import {
+  fetchSongArtist,
   fetchSongDates,
   fetchSongs,
   fetchSponsorMe,
   fetchSponsorRequests,
+  type SongArtist,
   type SongDates,
   type SponsorAccount,
   type SponsorSong,
 } from './api';
-import { DEMO_SONGS, DEMO_WALLET, demoDates, demoRequests } from './demo';
+import { demoArtist, DEMO_SONGS, DEMO_WALLET, demoDates, demoRequests } from './demo';
 import { hasPremium, stageOf, type Stage } from './rules';
 
 /** Where the pages read songs and money: the server, or the guide's made-up ones. */
 export type Source = {
   demo: boolean;
   songs: () => Promise<SponsorSong[]>;
+  artist: (artistId: string) => Promise<SongArtist | null>;
   dates: (trackId: string) => Promise<SongDates>;
   /** The whole history. */
   wallet: () => Promise<Wallet>;
@@ -72,6 +75,7 @@ function liveSource(): Source {
       }
       return songs.list;
     },
+    artist: fetchSongArtist,
     dates: fetchSongDates,
     wallet: fetchWholeWallet,
     balance: () => fetchWallet(null, 1),
@@ -81,6 +85,7 @@ function liveSource(): Source {
 const DEMO_SOURCE: Source = {
   demo: true,
   songs: async () => DEMO_SONGS,
+  artist: async id => demoArtist(id),
   dates: async id => demoDates(id),
   wallet: async () => DEMO_WALLET,
   balance: async () => DEMO_WALLET,

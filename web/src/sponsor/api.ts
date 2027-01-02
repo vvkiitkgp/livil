@@ -3,6 +3,8 @@
  * All of them throw a `SponsorshipError`.
  */
 import { supabase } from '../supabase';
+import { fetchCreatorTotals } from '../data/creator';
+import { VERIFIED } from '../data/profileBadges';
 import type { Day } from '../dash/calendarMonth';
 import { callSponsorship as call } from '../sponsorship/rpc';
 import type { AdOption, Prices, SongKind, SponsorshipRequest } from '../sponsorship/types';
@@ -39,6 +41,22 @@ export type SponsorSong = {
   plays: number;
   comments: number;
   prices: Prices;
+};
+
+export type SongArtist = {
+  username: string;
+  name: string;
+  photoUrl: string | null;
+  bio: string | null;
+  joined: string | null;
+  verified: boolean;
+  /** Null when the server cannot say. */
+  verifiedOn: Day | null;
+  fans: number;
+  /** Null when it could not be read. */
+  friends: number | null;
+  songs: number;
+  plays: number;
 };
 
 export type SongDates = {
@@ -110,6 +128,38 @@ export async function fetchSongs(): Promise<SponsorSong[]> {
     if (page.length < PAGE) break;
   }
   return [...all.values()];
+}
+
+/** What the artist's own profile in the app shows. Null when it is hidden or gone. */
+export async function fetchSongArtist(id: string): Promise<SongArtist | null> {
+  const [profile, totals, badges, friends, verifiedOn] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('username, display_name, avatar_url, bio, followers_count, created_at')
+      .eq('id', id)
+      .maybeSingle(),
+    fetchCreatorTotals(id),
+    supabase.rpc('badges_for_profiles', { p_user_ids: [id] }),
+    // `never`: the generated types are older than these functions.
+    supabase.rpc('profile_friend_count' as never, { p_user_id: id } as never),
+    supabase.rpc('sponsor_artist_verified_on' as never, { p_artist_id: id } as never),
+  ]);
+  if (profile.error) throw new Error(profile.error.message);
+  const p = profile.data;
+  if (!p) return null;
+  return {
+    username: p.username,
+    name: p.display_name || p.username,
+    photoUrl: p.avatar_url,
+    bio: p.bio,
+    joined: p.created_at,
+    verified: (badges.data ?? []).some(b => b.badge === VERIFIED),
+    verifiedOn: verifiedOn.error ? null : (verifiedOn.data as Day | null),
+    fans: p.followers_count ?? 0,
+    friends: friends.error ? null : Number(friends.data),
+    songs: totals.tracks,
+    plays: totals.plays,
+  };
 }
 
 export const fetchSongDates = (trackId: string) =>
