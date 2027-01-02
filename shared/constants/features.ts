@@ -9,8 +9,13 @@
 export const FEATURES = [
   /** The sideways "People you may know" row in Home and Search. */
   'people_row',
+<<<<<<< HEAD
   /** The notification bell and its page in the web studio. */
   'web_notifications',
+=======
+  /** Song sponsorships: the sponsor and artist dashboards (ADR-0039). The server checks it too. */
+  'sponsorships',
+>>>>>>> 7750ce6 (feat(sponsorships): accounts, bookings, money record and settlement, switched off)
 ] as const satisfies readonly string[];
 
 export type Feature = (typeof FEATURES)[number];
