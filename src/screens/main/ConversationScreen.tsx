@@ -141,6 +141,7 @@ import {
   type PickedChatMedia,
 } from '../../services/chatMedia';
 import { cleanPickedFile, pickChatPhoto } from '../../services/mediaPicks';
+import { notReadyMessage } from '../../native/photoPicker';
 import { ChatMediaBubbleContent, ChatMediaSavedBy, useChatMediaLeft } from '../../components/ChatMediaBubble';
 import ChatMediaSourceSheet, { type ChatMediaSource } from '../../components/ChatMediaSourceSheet';
 import ChatMediaPreview from '../../components/ChatMediaPreview';
@@ -1637,7 +1638,10 @@ export default function ConversationScreen() {
         if (media) { setPendingMedia({ media, source }); }
       } catch (e) {
         console.warn('[chat] pick media failed', e);
-        showToast(source === 'camera' ? "Couldn't open the camera." : "Couldn't open your photos.", { kind: 'error' });
+        showToast(
+          notReadyMessage(e) ?? (source === 'camera' ? "Couldn't open the camera." : "Couldn't open your photos."),
+          { kind: 'error' },
+        );
       }
     });
   }, [runAfterMediaSheet, showToast]);
@@ -1654,8 +1658,10 @@ export default function ConversationScreen() {
       }
     } catch (e) {
       console.warn('[chat] retake failed', e);
+      const notReady = notReadyMessage(e);
+      if (notReady) { showToast(notReady, { kind: 'error' }); }
     }
-  }, [pendingMedia]);
+  }, [pendingMedia, showToast]);
 
   /** ✕ on the preview: the photo is thrown away, file included. */
   const discardMedia = useCallback(() => {

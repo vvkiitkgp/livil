@@ -64,6 +64,7 @@ import {
 } from '../../../shared/services/copyrightScan';
 import { addTrackToAlbum } from '../../services/albums';
 import { MAX_UPLOAD_BYTES, tooLargeMessage } from '../../services/uploads';
+import { notReadyMessage, photoPicker } from '../../native/photoPicker';
 import { useIsOffline } from '../../services/network';
 import { autoRetryDelay, interruptionCopy, isUploadNetworkError } from '../../utils/uploadRecovery';
 import { MIN_TRACK_SECONDS, tooShortMessage } from '../../../shared/constants/media';
@@ -472,13 +473,16 @@ export default function UploadScreen() {
       if (pickingRef.current) {return;}
       pickingRef.current = true;
       setPickingKind(slot.kind);
+      setError('');
       // Safety valve. If the OS drops the request without ever answering, the spinner must
       // not spin forever. Once the picker is actually open it covers this screen, so
-      // re-enabling the button behind it is invisible and harmless.
+      // re-enabling the button behind it is invisible and harmless. Apple's picker always
+      // answers (it gives up on a stalled item itself), so there it only backs up the cropper:
+      // 10 s would stop the spinner while a photo is still arriving from iCloud.
       const release = setTimeout(() => {
         pickingRef.current = false;
         setPickingKind(null);
-      }, 10_000);
+      }, slot.kind !== 'audio' && photoPicker.available ? 60_000 : 10_000);
       try {
         // Only audio comes from the Files app. A video, its thumbnail and cover art come from
         // the photo gallery — that is where they live on a phone — and pictures are cropped
@@ -546,7 +550,7 @@ export default function UploadScreen() {
         // The picker's own messages are written for developers ("previous promise did not
         // settle…"), so they are logged, not shown.
         console.log('[LIVIL][picker] pick failed', err);
-        setError(pickErrorMessage(err));
+        setError(notReadyMessage(err, slot.kind === 'video' ? 'video' : 'photo') ?? pickErrorMessage(err));
       } finally {
         clearTimeout(release);
         pickingRef.current = false;
@@ -1162,7 +1166,13 @@ export default function UploadScreen() {
       <View style={styles.fileRow}>
         <View style={styles.fileText}>
           <Text style={styles.fileLabel}>{slot.label}</Text>
-          {file ? (
+          {/* Behind the picker while it is open. Once it closes, iOS may still be fetching the
+              item (iCloud, processing), which can take many seconds: say so. */}
+          {pickingKind === slot.kind && slot.kind !== 'audio' ? (
+            <Text style={styles.fileDescription}>
+              {slot.kind === 'video' ? 'Preparing your video…' : 'Preparing your photo…'}
+            </Text>
+          ) : file ? (
             <Text style={styles.fileFilename} numberOfLines={1}>
               {file.name ?? 'Selected file'}
               {/* The song or video's length (m:ss) once the player has read it. */}
