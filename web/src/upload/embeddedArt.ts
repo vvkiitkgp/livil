@@ -40,6 +40,42 @@ const uint24be = (b: Uint8Array, at: number): number =>
 const ascii = (b: Uint8Array, at: number, len: number): string =>
   String.fromCharCode(...b.subarray(at, at + len));
 
+/**
+ * Undo "unsynchronisation": some taggers write 00 after every FF, so that old players do not
+ * mistake the tag for audio. Left in, a JPEG's own markers are broken and it will not draw.
+ */
+function resync(b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(b.length);
+  let n = 0;
+  for (let i = 0; i < b.length; i++) {
+    out[n++] = b[i]!;
+    if (b[i] === 0xff && b[i + 1] === 0) i++;
+  }
+  return out.subarray(0, n);
+}
+
+/**
+ * A frame's content with what its flags added taken off again, or null when it is compressed
+ * or encrypted. v2.2 has no flags.
+ */
+function frameBody(
+  raw: Uint8Array,
+  flags: number,
+  version: number,
+  unsynced: boolean,
+): Uint8Array | null {
+  if (version === 2) return raw;
+  if (version === 3) {
+    if ((flags & 0xc0) !== 0) return null;
+    return (flags & 0x20) !== 0 ? raw.subarray(1) : raw;
+  }
+  if ((flags & 0x0c) !== 0) return null;
+  // In this order: a group byte, then the length the content has once decoded.
+  const extra = ((flags & 0x40) !== 0 ? 1 : 0) + ((flags & 0x01) !== 0 ? 4 : 0);
+  const body = raw.subarray(extra);
+  return unsynced || (flags & 0x02) !== 0 ? resync(body) : body;
+}
+
 /** Index just past a null terminator, honouring UTF-16's two-byte terminator. */
 function skipTerminatedString(b: Uint8Array, from: number, end: number, encoding: number): number {
   const wide = encoding === 1 || encoding === 2;
@@ -108,11 +144,22 @@ function parseApic(
  * Prefers picture type 3 (front cover) when a tag carries several — files often also embed
  * an artist photo or a back cover, and picking the first would be a coin flip.
  */
-export function extractId3Cover(tag: Uint8Array): EmbeddedImage | null {
-  if (id3TagSize(tag) === 0) return null;
+export function extractId3Cover(source: Uint8Array): EmbeddedImage | null {
+  if (id3TagSize(source) === 0) return null;
 
-  const version = tag[3]!;
-  const tagEnd = Math.min(tag.length, 10 + syncsafe(tag, 6));
+  const version = source[3]!;
+  const unsynced = (source[5]! & 0x80) !== 0;
+  let tag = source;
+  let tagEnd = Math.min(tag.length, 10 + syncsafe(tag, 6));
+  if (unsynced && version < 4) {
+    // Before v2.4 the whole tag is encoded and frame sizes count the decoded bytes. From v2.4
+    // each frame is encoded on its own and sizes count the bytes as stored.
+    const rest = resync(tag.subarray(10, tagEnd));
+    tag = new Uint8Array(10 + rest.length);
+    tag.set(source.subarray(0, 10));
+    tag.set(rest, 10);
+    tagEnd = tag.length;
+  }
   // An extended header sits between the tag header and the first frame.
   let at = 10;
   if ((tag[5]! & 0x40) !== 0 && version >= 3) {
@@ -141,11 +188,17 @@ export function extractId3Cover(tag: Uint8Array): EmbeddedImage | null {
     if (size <= 0 || at + headerLen + size > tagEnd) break;
 
     if (id === wanted) {
-      const body = at + headerLen;
-      const image = parseApic(tag, body, body + size, version);
+      const start = at + headerLen;
+      const body = frameBody(
+        tag.subarray(start, start + size),
+        version === 2 ? 0 : tag[at + 9]!,
+        version,
+        unsynced,
+      );
+      const image = body && parseApic(body, 0, body.length, version);
       if (image && image.data.length > 0) {
         // Picture type byte sits just after the MIME/format field.
-        const isFront = version === 2 ? tag[body + 4] === 3 : true;
+        const isFront = version === 2 ? body[4] === 3 : true;
         if (isFront) return image;
         fallback ??= image;
       }
