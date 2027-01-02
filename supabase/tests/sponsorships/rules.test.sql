@@ -61,6 +61,7 @@ select sptest.is('ops functions refuse others: ' || q, sptest.try(:brand, 'selec
   'sponsorship_ops_set_premium(gen_random_uuid(), ''sponsor'', now() + interval ''1 day'')']) q;
 select sptest.is('ops cannot give themselves premium', sptest.try(sptest.ops(),
   format($$select public.sponsorship_ops_set_premium(%L, 'artist', now() + interval '1 day')$$, sptest.ops())), 'not_for_yourself');
+select sptest.is('no premium, no verified date', sptest.try(:brand, 'select public.sponsor_artist_verified_on(gen_random_uuid())'), 'premium_needed');
 select sptest.is('no premium, no songs', sptest.try(:brand, 'select public.sponsor_songs()'), 'premium_needed');
 select sptest.is('no premium, no sending', sptest.try(:brand, format($$select public.sponsor_send_request(gen_random_uuid(), gen_random_uuid(), '{"cover": ["2030-01-01"]}', 0)$$)), 'premium_needed');
 select sptest.is('ops gives premium', sptest.try(sptest.ops(), format($$select public.sponsorship_ops_set_premium(%L, 'sponsor', now() + interval '1 year')$$, :brand)), '');
@@ -77,9 +78,14 @@ select sptest.is('zero needs a yes', sptest.try(:'meera', format(:'set_price', :
 select sptest.is('zero with a yes', sptest.try(:'meera', format(:'set_price', :'song', 'cover', 0, true)), '');
 select sptest.is('whole rupees', sptest.try(:'meera', format(:'set_price', :'song', 'cover', 150, false)), 'bad_price');
 select sptest.is('no cover ad on a video', sptest.try(:'meera', format(:'set_price', :'video', 'cover', 100, false)), 'option_not_for_this_song');
+update public.profile_badges set awarded_at = '2026-12-11T20:00:00Z' where user_id = :'meera' and badge = 'verified';
+select sptest.is('since when verified, as the day in India', sptest.try(:brand, format('select public.sponsor_artist_verified_on(%L)', :'meera')), '2026-12-12');
+select sptest.is('an artist cannot ask', sptest.try(:'meera', format('select public.sponsor_artist_verified_on(%L)', :'meera')), 'not_a_sponsor');
+select sptest.is('signed out, no verified date', sptest.try(null, format('select public.sponsor_artist_verified_on(%L)', :'meera'), 'anon'), 'permission denied for function sponsor_artist_verified_on');
 select sptest.is('free is listed', sptest.try(:brand, $$select public.sponsor_songs() -> 0 -> 'prices' ->> 'cover'$$), '0');
 select sptest.price(:'song', 'cover', null);
 select sptest.is('no price, not listed', sptest.try(:brand, 'select jsonb_array_length(public.sponsor_songs())'), '0');
+select sptest.is('no song to book, no verified date', sptest.try(:brand, format('select public.sponsor_artist_verified_on(%L)', :'meera')), 'ok');
 select sptest.is('no price, not bookable', sptest.try(:brand, sptest.send_sql(:brand, :'song', '{cover}', '{1}')), 'option_not_offered');
 update public.sponsorship_settings set min_people = null;
 select sptest.is('no number decided, nobody eligible', sptest.try(:'meera', format(:'set_price', :'song', 'cover', 100, false)), 'not_eligible');
