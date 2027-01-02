@@ -16,8 +16,8 @@ export function CompanyFields({
   form: CompanyForm;
   onChange: (form: CompanyForm) => void;
   errors: CompanyErrors;
-  /** Their login, which cannot be changed here. */
-  email: string;
+  /** Their login, which cannot be changed here. Left out where the page shows it already. */
+  email?: string;
   logo: File | null;
   onLogo: (file: File | null) => void;
   /** The logo they already have. */
@@ -57,7 +57,9 @@ export function CompanyFields({
         />
       </div>
       <TextField label="Contact person" autoComplete="name" maxLength={80} {...field('contact')} />
-      <TextField label="Email" type="email" value={email} readOnly disabled hint="Your login" />
+      {email !== undefined && (
+        <TextField label="Email" type="email" value={email} readOnly disabled hint="Your login" />
+      )}
       <TextField label="Phone" type="tel" autoComplete="tel" maxLength={20} {...field('phone')} />
       <TextField
         label="GST number (optional)"

@@ -1,5 +1,5 @@
-/** The pages a sponsor sees before they have an account: log in, sign up, company details. */
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+/** The pages a sponsor sees before they have an account: log in and sign up. */
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Navigate } from 'react-router-dom';
 import { PASSWORD_MIN_LENGTH, passwordProblem } from '@shared/services/passwordPolicy';
@@ -7,16 +7,17 @@ import { signOut } from '../auth/session';
 import { studioPath } from '../basePath';
 import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
-import { ResendButton } from '../components/ResendButton';
 import { PasswordField, TextField } from '../components/TextField';
 import { ButtonLink, Card, EmptyState, LoadingRows, Note } from '../dash/parts';
 import { useFeature } from '../data/featureFlags';
 import { useDashTheme } from '../dash/theme';
 import { errorCode, errorText } from '../sponsorship/errors';
 import { registerSponsor, uploadAdFile } from './api';
-import { cleanCompany, companyErrors, EMPTY_COMPANY, type CompanyErrors } from './company';
+import { cleanCompany, companyErrors, type CompanyErrors } from './company';
 import { CompanyFields } from './CompanyFields';
-import { logInSponsor, resendSponsorConfirmation, signUpSponsor } from './signIn';
+import { EmailCheck } from './EmailCheck';
+import { choosePassword, logInSponsor, needsPassword } from './signIn';
+import { clearDraft, keepDraft, readDraft } from './signUpDraft';
 import './sponsor.css';
 
 function AuthFrame({
@@ -51,107 +52,61 @@ function AuthFrame({
   );
 }
 
-/** Log in, or make a login. */
+/** Log in, or make an account. */
 export default function SponsorAuth({ onForgotPassword }: { onForgotPassword: () => void }) {
-  const [signingUp, setSigningUp] = useState(false);
-  const [email, setEmail] = useState('');
+  // Back from the other tab or a failed read in the middle of signing up: carry on there.
+  const [signingUp, setSigningUp] = useState(() => readDraft().sentTo !== null);
+  if (signingUp) return <SignUpForm session={null} onLogIn={() => setSigningUp(false)} />;
+  return <LoginForm onForgotPassword={onForgotPassword} onSignUp={() => setSigningUp(true)} />;
+}
+
+function LoginForm({ onForgotPassword, onSignUp }: { onForgotPassword: () => void; onSignUp: () => void }) {
+  const [email, setEmail] = useState(() => readDraft().email);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const weak = signingUp ? passwordProblem(password) : null;
-    setProblem(weak);
-    if (weak) return;
+    setProblem(null);
     setBusy(true);
-    if (signingUp) {
-      const made = await signUpSponsor(email, password);
-      if ('problem' in made) setProblem(made.problem);
-      else if (made.confirm) setConfirm(true);
-      // Without a confirmation step there is a session now, and the page changes by itself.
-      else return;
-    } else {
-      const wrong = await logInSponsor(email, password);
-      if (wrong === null) return;
-      setProblem(wrong);
-    }
+    const wrong = await logInSponsor(email, password);
+    // Right: there is a session now, and the page changes by itself.
+    if (wrong === null) return;
+    setProblem(wrong);
     setBusy(false);
   }
 
-  const toggle = () => {
-    setSigningUp(v => !v);
-    setProblem(null);
-    setConfirm(false);
-  };
-
-  if (confirm) {
-    return (
-      <AuthFrame small title="Check your email" sub={`We sent a link to ${email.trim()}.`}>
-        <section className="d-card d-stack">
-          <p>Open it to confirm your email. Then you add your company details.</p>
-          <div className="d-row">
-            <Button variant="secondary" onClick={toggle}>
-              Log in
-            </Button>
-            <ResendButton onResend={() => resendSponsorConfirmation(email)} />
-          </div>
-        </section>
-      </AuthFrame>
-    );
-  }
-
   return (
-    <AuthFrame
-      small
-      title={signingUp ? 'Create a sponsor account' : 'Sponsor login'}
-      sub="Advertise on songs people are listening to now."
-    >
+    <AuthFrame small title="Sponsor login" sub="Advertise on songs people are listening to now.">
       <form className="d-card d-stack" onSubmit={submit}>
         <TextField
           label="Email"
           type="email"
           autoComplete="email"
           required
-          hint={signingUp ? 'Use one that has no Livil account yet.' : undefined}
           value={email}
           onChange={e => setEmail(e.target.value)}
         />
         <PasswordField
           label="Password"
-          autoComplete={signingUp ? 'new-password' : 'current-password'}
+          autoComplete="current-password"
           required
-          hint={signingUp ? `At least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number.` : undefined}
           value={password}
           onChange={e => setPassword(e.target.value)}
         />
         {problem && <Note tone="bad" title={problem} role="alert" />}
         <Button type="submit" busy={busy}>
-          {signingUp ? 'Create account' : 'Log in'}
+          Log in
         </Button>
-        {signingUp ? (
-          <p className="hint">
-            By creating an account you agree to our{' '}
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer">
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer">
-              Privacy Policy
-            </a>
-            .
-          </p>
-        ) : (
-          <Button type="button" variant="ghost" onClick={onForgotPassword}>
-            Forgot your password?
-          </Button>
-        )}
+        <Button type="button" variant="ghost" onClick={onForgotPassword}>
+          Forgot your password?
+        </Button>
         <div className="divider">
-          <span>{signingUp ? 'Already have an account?' : 'New here?'}</span>
+          <span>New here?</span>
         </div>
-        <Button type="button" variant="secondary" onClick={toggle}>
-          {signingUp ? 'Log in' : 'Create account'}
+        <Button type="button" variant="secondary" onClick={onSignUp}>
+          Create account
         </Button>
       </form>
       <p className="hint">
@@ -190,14 +145,19 @@ export function FinishSponsor(props: FinishProps) {
   useEffect(() => {
     if (open === 'yes') setStarted(true);
   }, [open]);
-  if (started || open === 'yes') return <CompanyDetailsForm {...props} />;
+  // Mid-way through the form there is no blank page while the answer comes.
+  if (started || open === 'yes' || (open === 'waiting' && readDraft().sentTo !== null)) {
+    return <SignUpForm {...props} />;
+  }
   if (open === 'waiting') return <main className="dash-wait" aria-busy="true" />;
   return (
     <AuthFrame small title="Sponsor accounts are not open yet">
       <section className="d-card d-stack">
         <p>We could not open one for you now. Try again later.</p>
         <div className="d-row">
-          <Button onClick={props.onArtist}>Set up an artist account</Button>
+          {!needsPassword(props.session.user) && (
+            <Button onClick={props.onArtist}>Set up an artist account</Button>
+          )}
           <Button variant="ghost" onClick={signOut}>
             Sign out
           </Button>
@@ -207,31 +167,76 @@ export function FinishSponsor(props: FinishProps) {
   );
 }
 
-function CompanyDetailsForm({ session, onArtist }: FinishProps) {
-  const [form, setForm] = useState(EMPTY_COMPANY);
-  const [logo, setLogo] = useState<File | null>(null);
-  const [errors, setErrors] = useState<CompanyErrors>({});
+/**
+ * The whole sign-up on one page. Confirming the email signs them in, so this is mounted twice:
+ * without a session, then again with one. What was typed is carried over in the draft.
+ */
+function SignUpForm({
+  session,
+  onLogIn,
+  onArtist,
+}: {
+  session: Session | null;
+  onLogIn?: () => void;
+  onArtist?: () => void;
+}) {
+  const [email, setEmail] = useState(() => session?.user.email ?? readDraft().email);
+  const [sentTo, setSentTo] = useState(() => readDraft().sentTo);
+  const [password, setPassword] = useState(() => readDraft().password);
+  const [repeat, setRepeat] = useState(() => readDraft().repeat);
+  const [form, setForm] = useState(() => readDraft().form);
+  const [logo, setLogo] = useState(() => readDraft().logo);
+  // Fixed for this visit: saving the password changes the session, and the field must not vanish.
+  const [choosing] = useState(() => session === null || needsPassword(session.user));
+  const savedPassword = useRef<string | null>(null);
+  const [errors, setErrors] = useState<CompanyErrors & { email?: string; password?: string; repeat?: string }>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [emailInUse, setEmailInUse] = useState(false);
 
+  useEffect(
+    () => keepDraft({ email, sentTo, password, repeat, form, logo }),
+    [email, sentTo, password, repeat, form, logo],
+  );
+
+  function leave() {
+    clearDraft();
+    signOut();
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const clean = cleanCompany(form);
-    const wrong = companyErrors(clean);
+    const weak = choosing ? passwordProblem(password) : null;
+    const wrong = {
+      ...companyErrors(clean),
+      ...(weak && { password: weak }),
+      ...(choosing && repeat !== password && { repeat: 'The two passwords are not the same.' }),
+      ...(!session && { email: 'Verify your email first.' }),
+    };
     setErrors(wrong);
     setProblem(null);
-    if (Object.keys(wrong).length > 0) return;
+    if (!session || Object.keys(wrong).length > 0) return;
     setForm(clean);
     setBusy(true);
     let logoPath: string | null = null;
     try {
-      // Last, and once: a login without an account can only ever upload three files.
+      // Once: a login without an account can only ever upload three files.
       if (logo) logoPath = await uploadAdFile(session.user.id, logo);
     } catch {
       setProblem('Your logo could not be uploaded. Try again, or remove it and add it later.');
       setBusy(false);
       return;
+    }
+    // Trying again after a later step failed: the same password would be refused as not new.
+    if (choosing && savedPassword.current !== password) {
+      const refused = await choosePassword(password);
+      if (refused) {
+        setProblem(refused);
+        setBusy(false);
+        return;
+      }
+      savedPassword.current = password;
     }
     try {
       await registerSponsor({ ...clean, logoPath });
@@ -245,36 +250,83 @@ function CompanyDetailsForm({ session, onArtist }: FinishProps) {
   }
 
   return (
-    <AuthFrame title="Your company details" sub="Listeners see your company name on your ads.">
+    <AuthFrame title="Create a sponsor account" sub="Advertise on songs people are listening to now.">
       <form className="d-card d-stack" onSubmit={submit} noValidate>
-        <CompanyFields
-          form={form}
-          onChange={setForm}
-          errors={errors}
-          email={session.user.email ?? ''}
-          logo={logo}
-          onLogo={setLogo}
+        <h2 className="s-auth__part">Your login</h2>
+        <EmailCheck
+          email={email}
+          onEmail={setEmail}
+          sentTo={sentTo}
+          onSent={setSentTo}
+          verified={session !== null}
+          error={errors.email}
+          onLogIn={onLogIn}
         />
+        {choosing && (
+          <div className="s-form">
+            <PasswordField
+              label="Password"
+              autoComplete="new-password"
+              hint={`At least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number.`}
+              error={errors.password}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+            />
+            <PasswordField
+              label="Confirm password"
+              autoComplete="new-password"
+              error={errors.repeat}
+              value={repeat}
+              onChange={e => setRepeat(e.target.value)}
+            />
+          </div>
+        )}
+        <h2 className="s-auth__part">Your company</h2>
+        <CompanyFields form={form} onChange={setForm} errors={errors} logo={logo} onLogo={setLogo} />
         {problem && (
           <Note tone="bad" title={problem} role="alert">
             {emailInUse && 'Sign out, then create the sponsor account with that other email.'}
           </Note>
         )}
+        <p className="hint">
+          By creating an account you agree to our{' '}
+          <a href="/terms.html" target="_blank" rel="noopener noreferrer">
+            Terms of Service
+          </a>{' '}
+          and{' '}
+          <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer">
+            Privacy Policy
+          </a>
+          .
+        </p>
         <div className="d-row">
           <Button type="submit" busy={busy}>
             Create account
           </Button>
-          <Button type="button" variant="ghost" onClick={signOut} disabled={busy}>
-            Sign out
-          </Button>
+          {session && (
+            <Button type="button" variant="ghost" onClick={leave} disabled={busy}>
+              Sign out
+            </Button>
+          )}
         </div>
       </form>
-      <p className="hint">
-        Here to share your own music?{' '}
-        <button type="button" className="a-textbtn" onClick={onArtist}>
-          Set up an artist account
-        </button>
-      </p>
+      {onLogIn && (
+        <p className="hint">
+          Already have a sponsor account?{' '}
+          <button type="button" className="a-textbtn" onClick={onLogIn}>
+            Log in
+          </button>
+        </p>
+      )}
+      {/* Without a password they could not log in to an artist account again. */}
+      {onArtist && !choosing && (
+        <p className="hint">
+          Here to share your own music?{' '}
+          <button type="button" className="a-textbtn" onClick={onArtist}>
+            Set up an artist account
+          </button>
+        </p>
+      )}
     </AuthFrame>
   );
 }

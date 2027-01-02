@@ -1,14 +1,20 @@
 const mockRpc = jest.fn();
 const mockUpload = jest.fn();
 const mockSignUp = jest.fn();
+const mockVerify = jest.fn();
+const mockUpdate = jest.fn();
 jest.mock('../../supabase', () => ({
-  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), storage: { from: () => ({ upload: mockUpload }) }, auth: { signUp: (a: unknown) => mockSignUp(a) } },
+  supabase: { rpc: (...a: unknown[]) => mockRpc(...a), storage: { from: () => ({ upload: mockUpload }) }, auth: {
+      signUp: (a: unknown) => mockSignUp(a),
+      verifyOtp: (a: unknown) => mockVerify(a),
+      updateUser: (a: unknown) => mockUpdate(a),
+    } },
 }));
 jest.mock('../../basePath', () => ({ studioUrl: (p: string) => `https://site.test/studio${p}`, studioPath: (p: string) => p }));
 jest.mock('../../auth/signIn', () => ({ isTransportFailure: () => false }));
 
 import { fetchSongs, fetchSponsorMe, uploadAdFile } from '../api';
-import { cameToAdvertise, signUpSponsor } from '../signIn';
+import { cameToAdvertise, checkEmailCode, choosePassword, needsPassword, sendEmailCode } from '../signIn';
 
 beforeEach(() => jest.resetAllMocks());
 
@@ -39,16 +45,31 @@ it('uploads a file once, and again only after it failed', async () => {
   expect(mockUpload).toHaveBeenCalledTimes(2);
 });
 
-it('signs up without a username, marks the login, and notices an email in use', async () => {
+it('emails a code without a username, marks the login, and notices an email in use', async () => {
   mockSignUp.mockResolvedValueOnce({ data: { user: { identities: [{}] }, session: null }, error: null });
-  await expect(signUpSponsor(' a@b.test ', 'pass1234')).resolves.toEqual({ confirm: true });
+  await expect(sendEmailCode(' a@b.test ')).resolves.toEqual({ sent: true });
   const sent = mockSignUp.mock.calls[0][0];
   expect(sent.email).toBe('a@b.test');
   expect(sent.options.emailRedirectTo).toBe('https://site.test/studio/sponsor');
   expect(sent.options.data).not.toHaveProperty('username');
   expect(cameToAdvertise({ user_metadata: sent.options.data })).toBe(true);
+  expect(needsPassword({ user_metadata: sent.options.data })).toBe(true);
   expect(cameToAdvertise({})).toBe(false);
 
   mockSignUp.mockResolvedValueOnce({ data: { user: { identities: [] }, session: null }, error: null });
-  await expect(signUpSponsor('a@b.test', 'pass1234')).resolves.toHaveProperty('problem');
+  await expect(sendEmailCode('a@b.test')).resolves.toMatchObject({ inUse: true });
+});
+
+it('checks the code, then replaces the random password and the mark', async () => {
+  mockVerify.mockResolvedValueOnce({ error: { code: 'otp_expired', message: 'Token has expired or is invalid' } });
+  await expect(checkEmailCode('a@b.test', '123456')).resolves.toMatch(/code is not right/);
+  mockVerify.mockResolvedValueOnce({ error: null });
+  await expect(checkEmailCode('a@b.test', '123456')).resolves.toBeNull();
+  expect(mockVerify).toHaveBeenLastCalledWith({ email: 'a@b.test', token: '123456', type: 'email' });
+
+  mockUpdate.mockResolvedValueOnce({ error: null });
+  await expect(choosePassword('pass1234')).resolves.toBeNull();
+  const saved = mockUpdate.mock.calls[0][0];
+  expect(saved.password).toBe('pass1234');
+  expect(needsPassword({ user_metadata: saved.data })).toBe(false);
 });
