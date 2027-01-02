@@ -16,6 +16,7 @@ import { AD_OPTIONS, optionName } from '../sponsorship/options';
 import { AdOptionName, Price } from '../sponsorship/parts';
 import type { AdOption } from '../sponsorship/types';
 import { AdLook } from './AdLook';
+import { AdMotion } from './AdMotion';
 import { sendRequest, uploadAdFile, type NewRequest, type SongDates, type SponsorSong } from './api';
 import { useSponsor } from './data';
 import { DEMO_RANGE } from './demo';
@@ -173,10 +174,9 @@ function Form({ song, dates, onStale }: { song: SponsorSong; dates: SongDates; o
                     checked={has(o)}
                     onChange={e => setChosen(e.target.checked ? [...options, o] : options.filter(x => x !== o))}
                   />
+                  <AdMotion option={o} kind={song.media_kind} />
                   <span className="s-pick__text">
-                    <b>
-                      <AdOptionName option={o} />
-                    </b>
+                    <b>{optionName(o)}</b>
                     <span className="hint">{optionInfo(o, song.media_kind)}</span>
                   </span>
                   <span className="s-pick__price">

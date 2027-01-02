@@ -170,6 +170,8 @@
 }
 
 .s-pick {
+  --behind: var(--surface);
+
   display: flex;
   align-items: flex-start;
   gap: 14px;
@@ -180,11 +182,15 @@
 }
 
 .s-pick:hover {
-  background: var(--raised);
+  --behind: var(--raised);
+
+  background: var(--behind);
 }
 
 .s-pick[data-on] {
-  background: var(--purple-dim);
+  --behind: var(--purple-dim);
+
+  background: var(--behind);
   border-color: var(--purple);
 }
 
@@ -218,6 +224,184 @@
   font-size: 13px;
   font-weight: 400;
   color: var(--text-secondary);
+}
+
+/* The moving line drawing of each ad. Every scene ends where it starts. */
+.s-motion {
+  flex: none;
+  width: 96px;
+  height: 72px;
+  color: var(--purple);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.s-motion text {
+  font-size: 15px;
+  font-weight: 600;
+  fill: currentcolor;
+  stroke: none;
+}
+
+.m-side {
+  transform-origin: 48px 36px;
+  animation: m-front 2.6s infinite;
+}
+
+.m-side--back {
+  animation-name: m-back;
+}
+
+.m-side > * {
+  vector-effect: non-scaling-stroke;
+}
+
+.m-dash {
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.m-pill {
+  animation: m-pill 5s ease-out infinite;
+}
+
+.m-phone {
+  stroke: var(--line-strong);
+}
+
+/* Filled like the row behind it, so the phone's outline does not run through the message. */
+.m-card,
+.m-thumb {
+  fill: var(--behind);
+}
+
+.m-push {
+  animation: m-push 5s ease-out infinite;
+}
+
+.m-first {
+  color: #a86a00;
+  stroke: #f5b800;
+  animation: m-first 5s linear infinite;
+}
+
+.m-then {
+  animation: m-then 5s linear infinite;
+}
+
+.m-track,
+.m-played,
+.m-gap,
+.m-adbar {
+  stroke: var(--purple-deep);
+  stroke-width: 4;
+}
+
+.m-played {
+  stroke: var(--purple);
+  stroke-dasharray: 1 2;
+  animation: m-played 5s linear infinite;
+}
+
+.m-gap {
+  stroke: var(--behind);
+  stroke-width: 7;
+}
+
+.m-adbar {
+  stroke: #f5b800;
+}
+
+.m-thumb {
+  animation: m-thumb 5s linear infinite;
+}
+
+/* Each side rests 0.7 s, then flips in 0.6. The width of a turning cover follows a cosine,
+   which these two curves draw. */
+@keyframes m-front {
+  0%, 27% { opacity: 1; transform: scaleX(1); animation-timing-function: cubic-bezier(0.364, 0, 0.636, 0.429); }
+  38.5% { opacity: 1; transform: scaleX(0); animation-timing-function: step-start; }
+  38.6%, 88.4% { opacity: 0; transform: scaleX(0); animation-timing-function: step-end; }
+  88.5% { opacity: 1; transform: scaleX(0); animation-timing-function: cubic-bezier(0.364, 0.571, 0.636, 1); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes m-back {
+  0%, 38.4% { opacity: 0; transform: scaleX(0); animation-timing-function: step-end; }
+  38.5% { opacity: 1; transform: scaleX(0); animation-timing-function: cubic-bezier(0.364, 0.571, 0.636, 1); }
+  50%, 77% { opacity: 1; transform: scaleX(1); animation-timing-function: cubic-bezier(0.364, 0, 0.636, 0.429); }
+  88.5% { opacity: 1; transform: scaleX(0); animation-timing-function: step-start; }
+  88.6%, 100% { opacity: 0; transform: scaleX(0); }
+}
+
+@keyframes m-pill {
+  0%, 12% { opacity: 0; transform: translateX(10px); }
+  22%, 92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@keyframes m-push {
+  0%, 12% { opacity: 0; transform: translateY(-26px); }
+  22% { opacity: 1; transform: translateY(2px); }
+  26%, 88% { opacity: 1; transform: none; }
+  98%, 100% { opacity: 0; transform: translateY(-26px); }
+}
+
+/* The bar is 80 wide and the ad is the first 24, so the thumb leaves the ad at 30%. */
+@keyframes m-first {
+  0%, 29% { opacity: 1; }
+  31%, 98% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes m-then {
+  0%, 30% { opacity: 0; }
+  33%, 96% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+
+@keyframes m-played {
+  0% { stroke-dashoffset: 1; }
+  95% { opacity: 1; }
+  97% { stroke-dashoffset: 0.03; opacity: 0; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes m-thumb {
+  0% { opacity: 1; transform: none; }
+  95% { opacity: 1; transform: translateX(76px); }
+  97% { opacity: 0; transform: translateX(77.6px); }
+  97.1% { opacity: 0; transform: none; }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Still pictures that show the ad. */
+@media (prefers-reduced-motion: reduce) {
+  .s-motion * {
+    animation: none;
+  }
+
+  .m-side:not(.m-side--back),
+  .m-then,
+  .m-played {
+    display: none;
+  }
+}
+
+/* On a phone the picture is smaller, so the words keep their room. */
+@media (max-width: 560px) {
+  .s-pick {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .s-motion {
+    width: 64px;
+    height: 48px;
+  }
 }
 
 .s-range {
@@ -519,17 +703,14 @@
   transform-style: preserve-3d;
 }
 
-/* Each side stays about 3 seconds, drifting a little, then flips in 0.7. */
+/* Each side rests 0.7 s, then flips in 0.6, like the small drawing on the booking page. */
 .p-flip[data-turning] .p-turn {
-  animation: p-turn 6s linear infinite;
+  animation: p-turn 2.6s linear infinite;
 }
 
 @keyframes p-turn {
-  0% { transform: rotateY(0deg); }
-  19% { transform: rotateY(10deg); animation-timing-function: ease-in-out; }
-  31% { transform: rotateY(170deg); }
-  69% { transform: rotateY(190deg); animation-timing-function: ease-in-out; }
-  81% { transform: rotateY(350deg); }
+  0%, 27% { transform: rotateY(0deg); }
+  50%, 77% { transform: rotateY(180deg); }
   100% { transform: rotateY(360deg); }
 }
 
