@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { sendBadgePush } from '../data/push';
@@ -28,6 +28,12 @@ import {
 } from '../data/opsReports';
 import { TakedownDialog } from '../components/TakedownDialog';
 import { OpsNotifications } from './OpsNotifications';
+import { lazyPage } from '../artist/lazyPage';
+import { LoadingRows } from '../dash/parts';
+import { fetchAdQueue } from '../adReview/api';
+import { isRefused } from '../adReview/rules';
+import { useLoad } from '../dash/useLoad';
+import { useFeature } from '../data/featureFlags';
 import {
   claimLabel,
   concernLabel,
@@ -49,6 +55,9 @@ import {
   revokeBadge,
   type BadgeStatus,
 } from '../data/profileBadges';
+
+// Its own file: every artist's first download includes this page, and few people open the tab.
+const AdQueue = lazyPage(() => import('../adReview/AdQueue').then(m => m.AdQueue));
 
 /**
  * Backstage ops.
@@ -96,6 +105,7 @@ const OPS_TABS = [
   { key: 'moderation', label: 'Moderation' },
   { key: 'people', label: 'People' },
   { key: 'inbox', label: 'Inbox' },
+  { key: 'ads', label: 'Sponsor ads' },
   { key: 'insights', label: 'Insights' },
   { key: 'notifications', label: 'Notifications' },
 ] as const;
@@ -158,7 +168,15 @@ export function Ops() {
   // leave the page would be its own annoyance.
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab: OpsTab = OPS_TABS.some(t => t.key === tabParam)
+  // Sponsorships are switched off for everyone until launch, and so is their tab.
+  const adsOn = useFeature('sponsorships');
+  const tabs = OPS_TABS.filter(t => t.key !== 'ads' || adsOn);
+  const ads = useLoad(`ads:${adsOn}`, () => adsOn
+    // Null: this account is not ops. A refusal is an answer, not a failed load.
+    ? fetchAdQueue().catch((e: unknown) => { if (isRefused(e)) return null; throw e; })
+    : Promise.resolve(null));
+  const waitingAds = ads.status === 'ready' ? ads.data?.length ?? 0 : 0;
+  const tab: OpsTab = tabs.some(t => t.key === tabParam)
     ? (tabParam as OpsTab)
     : DEFAULT_TAB;
 
@@ -633,14 +651,14 @@ export function Ops() {
       + (scans ?? []).filter(
         sc => !sc.takenDownAt && !sc.reviewedAt && CONCERNS_WANTING_A_HUMAN.has(sc.concern),
       ).length,
-    // Nothing on the other three can be finished: the users roster is a reference, messages
-    // have no read state, and search stats are never owed a reply. Moderation is the only
-    // tab anyone is waiting on, which is the whole reason the badge exists.
+    ads: waitingAds,
+    // Nothing on the other tabs can be finished: the users roster is a reference, messages
+    // have no read state, and search stats are never owed a reply.
     people: 0,
     inbox: 0,
     insights: 0,
     notifications: 0,
-  }), [reports, scans]);
+  }), [reports, scans, waitingAds]);
 
   /**
    * Reports. The first tab, and the first section in it, on purpose: this is the only
@@ -1546,7 +1564,7 @@ export function Ops() {
   return (
     <div className="page fade-up">
       <nav className="opstabs" aria-label="Ops sections">
-        {OPS_TABS.map(t => (
+        {tabs.map(t => (
           <button
             key={t.key}
             type="button"
@@ -1576,6 +1594,12 @@ export function Ops() {
       {tab === 'people' && <div className="opsgroup">{renderUsers()}</div>}
 
       {tab === 'inbox' && <div className="opsgroup">{renderMessages()}</div>}
+
+      {tab === 'ads' && (
+        <Suspense fallback={<LoadingRows />}>
+          <AdQueue load={ads} />
+        </Suspense>
+      )}
 
       {tab === 'insights' && (
         <div className="opsgroup">

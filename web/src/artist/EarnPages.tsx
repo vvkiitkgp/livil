@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useShell } from '../components/AppShell';
+import { FlagWait } from '../dash/FlagWait';
 import { ButtonLink, Card, EmptyState, ErrorState, LoadingRows, PageHead } from '../dash/parts';
 import { fetchArtistSongs } from './api';
 import { CalendarPage } from './CalendarPage';
@@ -16,17 +17,7 @@ import '../styles/artist.css';
 /** Everything under /earn. */
 export function EarnPages() {
   const { earn } = useShell();
-  return <div className="d-page">{earn ? <Pages earn={earn} /> : <Waiting />}</div>;
-}
-
-/** Which features are on is not known for a moment after a reload, and may never be. */
-function Waiting() {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), 4000);
-    return () => clearTimeout(timer);
-  }, []);
-  return late ? <Navigate to="/" replace /> : <LoadingRows />;
+  return <div className="d-page">{earn ? <Pages earn={earn} /> : <FlagWait />}</div>;
 }
 
 const TITLES: Record<EarnPage, string> = {

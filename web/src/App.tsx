@@ -37,6 +37,9 @@ const FinishSponsor = lazyPage(() => import('./sponsor/SponsorAuth').then(m => m
 const ArtistAtSponsor = lazyPage(() => import('./sponsor/SponsorAuth').then(m => m.ArtistAtSponsor));
 const SponsorApp = lazyPage(() => import('./sponsor/SponsorApp').then(m => m.default));
 
+// Livil's check of a sponsor's ad. Only the team opens it.
+const AdReviewPage = lazyPage(() => import('./adReview/AdReviewPage').then(m => m.AdReviewPage));
+
 // The shared dashboard parts in every state. `DEV` is false in a build, which drops both the
 // route and the file.
 const PartsPage = import.meta.env.DEV
@@ -99,6 +102,15 @@ function routerFor(session: Session) {
           // track on this page is already readable by any signed-in account, and the grant
           // button calls an is_ops()-gated function that raises for anyone else.
           { path: 'ops/user/:userId', element: <OpsUser /> },
+          // Same reasoning again: the two functions behind it refuse anyone who is not ops.
+          {
+            path: 'ops/ad/:requestId',
+            element: (
+              <Suspense fallback={<LoadingRows />}>
+                <AdReviewPage />
+              </Suspense>
+            ),
+          },
           ...(PartsPage
             ? [
                 {

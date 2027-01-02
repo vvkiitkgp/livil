@@ -103,15 +103,16 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
 
 - **Built:** accounts, prices, requests, slots, the money record, the scheduled job, dashboard reads, ad files. Four migrations,
   `20270103000000` to `20270103030000`. On the web: the artist's pages (`web/src/artist/`, `/studio/earn`), the sponsor's pages
-  (`web/src/sponsor/`, `/studio/sponsor`) and what both share (`web/src/sponsorship/`).
+  (`web/src/sponsor/`, `/studio/sponsor`), Livil's check of each ad (`web/src/adReview/`, the Sponsor ads tab of `/studio/ops`) and
+  what they share (`web/src/sponsorship/`).
 - **Closed three ways:** the flag `sponsorships` is off, `sponsorship_settings.paid_bookings_enabled` is false, and `min_people` is
   empty, so no artist can earn. The owner sets that number in the SQL editor.
 - **Before launch, sponsor sign-up opens by hand:** the server tells only signed-in people which flags are on, so the live site
   hides the sign-up page with `SPONSOR_SIGN_UP_OPEN` in `web/src/sponsor/open.ts`. Change it to `true` and deploy.
 - **Plays shown to sponsors include the artist's own plays** (`posts.views_count`). When those stop counting, change the line under
   the songs table in `web/src/sponsor/SongPages.tsx`.
-- **Not built:** Livil's page for checking ads (until then, `sponsorship_ops_review` in the SQL editor), showing ads in
-  the app, letting listeners load ad files, counting results, adding or withdrawing money.
+- **Checking ads needs an ops account.** LT1 has none after a reset: add one to `public.ops_users` in its SQL editor.
+- **Not built:** a list of ads already checked, a page for dates Livil must decide (`sponsorship_ops_resolve_item`), showing ads in the app, letting listeners load ad files, counting results, adding or withdrawing money.
 - **When an artist was verified:** award dates are closed to clients. `sponsor_artist_verified_on` (`20270105000000`) opens the day of
   the Verified badge only, to sponsors with premium. On LT1 and in production since 2027-01-02.
 - **A song's last 30 days:** `sponsor_song_plays` (`20270105010000`) gives plays and different listeners per day, without the artist's
@@ -121,4 +122,4 @@ built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
   (`slot_taken`, `not_found`), never text to show.
 - **On LT1 the job does not run by itself.** Run `select public.sponsorship_tick();` in its SQL editor to settle dates.
 - Tests: `supabase/tests/sponsorships/`. A new function must keep the lock order in ADR-0039, and add itself to the list.
-- Applied to LT1 and production on 2027-01-02 (pull request 380). **Next:** the ad review page, then showing ads in the app.
+- Applied to LT1 and production on 2027-01-02 (pull request 380). **Next:** showing ads in the app.

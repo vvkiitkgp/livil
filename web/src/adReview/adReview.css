@@ -1,0 +1,139 @@
+/* Ops: checking a sponsor's ad. Built from the dashboard parts; only what they lack is here. */
+
+/* No title above the table, so its heading row is the top of the card. */
+.ar-queue {
+  padding-top: 4px;
+}
+
+.ar-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ar-option + .ar-option {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.ar-option .a-video {
+  flex: 1 1 220px;
+}
+
+.ar-zoom {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
+.ar-zoom img {
+  display: block;
+}
+
+.ar-large {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.ar-media {
+  display: grid;
+  gap: 10px;
+}
+
+.ar-media audio {
+  width: 100%;
+  max-width: 420px;
+}
+
+.ar-media b {
+  font-weight: 600;
+  color: var(--white);
+}
+
+.ar-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ar-link > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.ar-link b {
+  display: block;
+  font-weight: 600;
+}
+
+.ar-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--error);
+}
+
+.ar-decide {
+  display: grid;
+  gap: 12px;
+}
+
+.ar-decide .d-check {
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.ar-reason {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ar-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dash .ar-reasons .btn {
+  min-height: 40px;
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+}
+
+.ar-total {
+  margin-top: 12px;
+  padding-top: 12px;
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+}
+
+.ar-facts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.ar-facts dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ar-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Inline pictures leave a gap for descenders, which put the two captions on different lines. */
+.ar-option figure > img {
+  display: block;
+}

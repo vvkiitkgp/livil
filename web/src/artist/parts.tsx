@@ -137,7 +137,7 @@ export function Dialog({
 
 /** Tab goes round inside `box` instead of out to the page behind it. */
 export function keepInside(e: KeyboardEvent, box: HTMLElement) {
-  const all = [...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select')];
+  const all = [...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea:not([disabled])')];
   const at = all.indexOf(document.activeElement as HTMLElement);
   if (all.length === 0) return;
   if (e.shiftKey ? at <= 0 : at === all.length - 1) {

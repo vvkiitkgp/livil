@@ -47,7 +47,8 @@ export function SafeLink({ url }: { url: string }) {
   );
 }
 
-function Preview({ option, request: r }: { option: AdOption; request: SponsorshipRequest }): ReactNode {
+/** One ad option as listeners get it, for the artist and for Livil's check. */
+export function Preview({ option, request: r }: { option: AdOption; request: SponsorshipRequest }): ReactNode {
   switch (option) {
     case 'cover':
       return (
