@@ -1,0 +1,328 @@
+/* The sponsor pages (`src/sponsor/`). Shared looks are in dash.css, artist.css (`a-`) and
+   sponsorship.css (`sp-`). */
+
+/* ── Before there is an account ─────────────────────────────────────────── */
+
+.s-auth {
+  display: grid;
+  gap: 20px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 16px 56px;
+}
+
+.s-auth--small {
+  max-width: 472px;
+}
+
+.s-auth .d-brand {
+  padding: 0;
+}
+
+/* ── Forms ──────────────────────────────────────────────────────────────── */
+
+.s-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.s-form__full {
+  grid-column: 1 / -1;
+}
+
+.s-company {
+  max-width: 760px;
+}
+
+.s-file {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}
+
+.s-file[data-error] {
+  border-color: var(--error);
+}
+
+.s-file__name {
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.s-file input:focus-visible + label {
+  outline: 2px solid var(--purple-neon);
+  outline-offset: 2px;
+}
+
+.s-file input:disabled + label {
+  opacity: 0.5;
+}
+
+/* ── Frame ──────────────────────────────────────────────────────────────── */
+
+.s-navbutton {
+  width: 100%;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.d-card__head.s-flushhead {
+  padding: 20px 20px 0;
+}
+
+.s-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── A song ─────────────────────────────────────────────────────────────── */
+
+.s-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.s-player > :is(img, .a-noimage) {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.s-player audio {
+  flex: 1 1 240px;
+  max-width: 480px;
+}
+
+.s-video {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 420px;
+  background: #000;
+  border-radius: 8px;
+}
+
+/* ── Booking ────────────────────────────────────────────────────────────── */
+
+.s-picks {
+  display: grid;
+  gap: 12px;
+}
+
+.s-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.s-pick:hover {
+  background: var(--raised);
+}
+
+.s-pick[data-on] {
+  background: var(--purple-dim);
+  border-color: var(--purple);
+}
+
+.s-pick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--purple);
+}
+
+.s-pick__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.s-pick b,
+.s-pick__price {
+  font-weight: 600;
+}
+
+.s-pick__price {
+  flex: none;
+  text-align: right;
+}
+
+.s-pick__price small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.s-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 12px;
+}
+
+.d-stack.s-summary {
+  gap: 16px;
+}
+
+.d-card > .s-problem {
+  margin-top: 12px;
+}
+
+.d-stack.s-preroll {
+  gap: 12px;
+}
+
+.s-preroll audio {
+  width: 100%;
+  max-width: 360px;
+}
+
+/* ── The steps of a request ─────────────────────────────────────────────── */
+
+.s-steps {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.s-steps li {
+  --step: var(--line-strong);
+  position: relative;
+  padding: 38px 16px 0 0;
+}
+
+.s-steps li::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: 0;
+  left: 28px;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.s-steps li:last-child::before {
+  display: none;
+}
+
+.s-steps__mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--step);
+  background: var(--surface);
+  border: 1.5px solid var(--step);
+  border-radius: 50%;
+}
+
+.s-steps [data-state='done'] {
+  --step: var(--good);
+}
+
+.s-steps [data-state='done']::before {
+  background: var(--good);
+}
+
+.s-steps [data-state='now'] {
+  --step: var(--warning);
+}
+
+.s-steps [data-state='fail'] {
+  --step: var(--error);
+}
+
+.s-steps b {
+  font-weight: 600;
+}
+
+.s-steps [data-state='todo'] b {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.s-steps p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── Premium ────────────────────────────────────────────────────────────── */
+
+.s-ticks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s-ticks li {
+  display: flex;
+  gap: 10px;
+}
+
+.s-ticks .d-icon {
+  flex: none;
+  color: var(--good);
+}
+
+/* ── Smaller screens ────────────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .s-actions > * {
+    flex: 1;
+  }
+
+  .s-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .s-steps {
+    grid-auto-flow: row;
+  }
+
+  .s-steps li {
+    min-height: 46px;
+    padding: 2px 0 18px 42px;
+  }
+
+  .s-steps li::before {
+    top: 28px;
+    right: auto;
+    bottom: 0;
+    left: 13px;
+    width: 2px;
+    height: auto;
+  }
+}

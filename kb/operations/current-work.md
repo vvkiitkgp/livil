@@ -96,19 +96,25 @@ it when they load. Sponsor ads need the same two values once their files can be 
 iPhone, and applied to LT1 and production on 2027-01-02. **Next:** merge (pull request 381), and ship in the next app
 release.
 
-## 5. Sponsorships — database built, switched off
+## 5. Sponsorships — database and dashboards built, switched off
 
 Sponsors book ad options on songs, Livil checks the ad, the artist answers, and each date is settled after it ends. Why it is
 built this way: [ADR-0039](../decisions/0039-sponsorship-database.md).
 
 - **Built:** accounts, prices, requests, slots, the money record, the scheduled job, dashboard reads, ad files. Four migrations,
-  `20270103000000` to `20270103030000`. Nothing calls them yet.
+  `20270103000000` to `20270103030000`. On the web: the artist's pages (`web/src/artist/`, `/studio/earn`), the sponsor's pages
+  (`web/src/sponsor/`, `/studio/sponsor`) and what both share (`web/src/sponsorship/`).
 - **Closed three ways:** the flag `sponsorships` is off, `sponsorship_settings.paid_bookings_enabled` is false, and `min_people` is
   empty, so no artist can earn. The owner sets that number in the SQL editor.
-- **Not built:** showing ads in the app, letting listeners load ad files, counting results, adding or withdrawing money.
+- **Before launch, sponsor sign-up opens by hand:** the server tells only signed-in people which flags are on, so the live site
+  hides the sign-up page with `SPONSOR_SIGN_UP_OPEN` in `web/src/sponsor/open.ts`. Change it to `true` and deploy.
+- **Plays shown to sponsors include the artist's own plays** (`posts.views_count`). When those stop counting, change the line under
+  the songs table in `web/src/sponsor/SongPages.tsx`.
+- **Not built:** Livil's page for checking ads (until then, `sponsorship_ops_review` in the SQL editor), showing ads in
+  the app, letting listeners load ad files, counting results, adding or withdrawing money.
 - **Calling it:** the web app uses only the functions the last migration lists. `sponsor_me()` is null for anyone who is not a
   sponsor, and a sponsor has **no profile**, so check it before anything that expects one. Errors are short codes
   (`slot_taken`, `not_found`), never text to show.
 - **On LT1 the job does not run by itself.** Run `select public.sponsorship_tick();` in its SQL editor to settle dates.
 - Tests: `supabase/tests/sponsorships/`. A new function must keep the lock order in ADR-0039, and add itself to the list.
-- Applied to LT1 and production on 2027-01-02 (pull request 380). **Next:** the dashboards, then showing ads in the app.
+- Applied to LT1 and production on 2027-01-02 (pull request 380). **Next:** the ad review page, then showing ads in the app.

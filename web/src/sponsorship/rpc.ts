@@ -21,6 +21,19 @@ export const fetchRequest = (id: string) =>
 export const fetchWallet = (before: number | null = null, limit = 50) =>
   callSponsorship<Wallet>('sponsorship_my_wallet', { p_before: before, p_limit: limit });
 
+const WALLET_PAGE = 200;
+
+/** The whole history, because the balance after each entry is worked out from the newest down. */
+export async function fetchWholeWallet(): Promise<Wallet> {
+  const first = await fetchWallet(null, WALLET_PAGE);
+  const entries = [...first.entries];
+  for (let page = first; page.entries.length === WALLET_PAGE; ) {
+    page = await fetchWallet(entries[entries.length - 1]!.id, WALLET_PAGE);
+    entries.push(...page.entries);
+  }
+  return { ...first, entries };
+}
+
 /** Newest first. `before` is the last one's id, for older ones. */
 export const fetchSponsorshipNotifications = (before: number | null = null, limit = 30) =>
   callSponsorship<{ unread: number; items: SponsorshipNotification[] }>('sponsorship_my_notifications', {

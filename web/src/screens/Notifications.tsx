@@ -31,7 +31,16 @@ export function Notifications() {
   );
 }
 
-function Feed({ status, items, unread, markSeen, refresh, loadOlder }: NotificationsState) {
+/** The list itself. Opening it reads what it shows. */
+export function Feed({
+  status,
+  items,
+  unread,
+  markSeen,
+  refresh,
+  loadOlder,
+  emptyText = 'When people like, comment on or repost your songs, or become fans, it shows here.',
+}: NotificationsState & { emptyText?: string }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -61,7 +70,7 @@ function Feed({ status, items, unread, markSeen, refresh, loadOlder }: Notificat
       <Card flush>
         {items.length === 0 ? (
           <EmptyState icon="bell" title={loadOlder ? 'Nothing recent' : 'No notifications yet'}>
-            When people like, comment on or repost your songs, or become fans, it shows here.
+            {emptyText}
           </EmptyState>
         ) : (
           <NotificationList items={items} />
