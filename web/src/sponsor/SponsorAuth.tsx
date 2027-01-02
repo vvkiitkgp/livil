@@ -53,7 +53,7 @@ function AuthFrame({
 
 /** Log in, or make a login. */
 export default function SponsorAuth({ onForgotPassword }: { onForgotPassword: () => void }) {
-  const [signingUp, setSigningUp] = useState(true);
+  const [signingUp, setSigningUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,8 +105,8 @@ export default function SponsorAuth({ onForgotPassword }: { onForgotPassword: ()
   return (
     <AuthFrame
       small
-      title={signingUp ? 'Create a sponsor account' : 'Log in'}
-      sub={signingUp ? 'Advertise on songs people are listening to now.' : undefined}
+      title={signingUp ? 'Create a sponsor account' : 'Sponsor login'}
+      sub="Advertise on songs people are listening to now."
     >
       <form className="d-card d-stack" onSubmit={submit}>
         <TextField
@@ -147,13 +147,14 @@ export default function SponsorAuth({ onForgotPassword }: { onForgotPassword: ()
             Forgot your password?
           </Button>
         )}
+        <div className="divider">
+          <span>{signingUp ? 'Already have an account?' : 'New here?'}</span>
+        </div>
+        <Button type="button" variant="secondary" onClick={toggle}>
+          {signingUp ? 'Log in' : 'Create account'}
+        </Button>
       </form>
       <p className="hint">
-        {signingUp ? 'Already have a sponsor account? ' : 'New here? '}
-        <button type="button" className="a-textbtn" onClick={toggle}>
-          {signingUp ? 'Log in' : 'Create a sponsor account'}
-        </button>
-        <br />
         Are you an artist? <a href={studioPath('/')}>Artists use a different login.</a>
       </p>
     </AuthFrame>
